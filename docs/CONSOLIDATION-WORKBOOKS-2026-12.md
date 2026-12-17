@@ -270,8 +270,25 @@ data model and need the owner decisions in §7 first.
         load changed is returned to the person and listed by the check.
     - **Not carried over.**
       - The SVG room maps; the gantt and the check show the same plan.
-      - "Add this week's steps as tasks" (`cweek` / `dweek`). This week's steps are
-        shown in the weekly registers; turning them into WWF tasks is still to do.
+    - **This week's steps as tasks (done the same day).** "Add this week's steps as
+      tasks" (`cweek` / `dweek`, `POST /registers/{dept}/{week}/fill/week-steps`):
+      - Each step of the plan in the week becomes a WWF task in the department, found
+        again by its stable step id (`external_ref` `pp-plan:<dept>:<step id>`).
+      - A task that is still pending follows the plan when the date moves. A task under
+        way keeps its own dates and is reported as "started with another date than the
+        plan", as in the workbook.
+      - Tasks carry the tag of the plan they belong to (`plan-2027`, `cplan`/`dplan`).
+      - The week reads the plan of its year and of the next one, because a plan's first
+        cuttings fall in the year before it. Before this, those steps were missing from
+        December's weeks.
+      - Delegation: `qwen/qwen4-35b-a3b` drafted the endpoint. One defect was fixed:
+        it compared the department code with "Cultivation", so every call would have
+        been refused. A `qwen` review raised 4 findings; all were checked and rejected:
+        - week 1 across New Year: the Thursday rule is the ISO definition;
+        - concurrent duplicates: there is a unique key, and the import handles the race;
+        - Production's events: same fields as Cultivation's;
+        - a missing `skipped` key: the import always returns it.
+      - Tests: `test_plans.py::test_this_weeks_steps_become_tasks` and one jsdom case.
     - **Delegation (NVIDIA NIM).**
       - `qwen/qwen4-35b-a3b` drafted both ports. The differential run found and
         fixed:

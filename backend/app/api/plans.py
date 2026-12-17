@@ -15,6 +15,7 @@ app.plans.drying_plan; this module reads and writes the register rows.
     POST /registers/{dept}/{year}/fill/cplan     build the annual cultivation plan
     POST /registers/{dept}/{year}/fill/dimport   Production: the harvests from Cultivation's plan
     POST /registers/{dept}/{year}/fill/dplan     build the drying and processing plan
+    POST /registers/{dept}/{week}/fill/week-steps   this week's steps of the plan → WWF tasks
     GET  /registers/{dept}/{week}/plan-week      this week's steps of the plan
     plan_calc()                                  gantt, month, check, year — added to /calculated
 
@@ -288,24 +289,155 @@ async def plan_calc(c, dept, y: int) -> dict | None:
     return None
 
 
+async def week_events(c, dept, monday: date) -> list[dict] | None:
+    """The plan's steps in the week starting on `monday`, from the plan of the
+    week's year and of the next one (a plan's first cuttings and vegetation
+    fall in the year before it), each step once. None for a department
+    without an annual plan."""
+    y = (monday + timedelta(days=3)).year
+    out: dict = {}
+    for py in (y, y + 1):
+        if dept["code"] == "cultivation":
+            d = await _cult(c, dept["id"], py)
+            p = cp.prepare(_rules(d["rules"], py), d["rooms"], d["strains"], d["batches"], py)
+            evs = cp.week_events(p["batches"], p["rooms"], monday.isoformat())
+        elif dept["code"] == "production":
+            d = await _prod(c, dept["id"], py)
+            for b in d["batches"]:
+                if b.get("status") == CTX:
+                    b["status"] = b.pop("_status", "")
+            p = dp.prepare(_rules(d["rules"], py), d["rooms"], d["harvests"], d["batches"], py)
+            evs = dp.week_events(p["batches"], monday.isoformat())
+        else:
+            return None
+        for e in evs:
+            out.setdefault(e["pk"], e)
+    return sorted(out.values(), key=lambda e: e["d"])
+
+
+def _plan_year(e: dict, y: int) -> int:
+    """The plan a step belongs to: the year in its batch key (cp:2027-C180-01:cut), else the week's year."""
+    k = e["pk"].split(":")[1] if e["pk"].count(":") >= 2 else ""
+    return int(k[:4]) if k[:4].isdigit() and k[4:5] == "-" else y
+
+
+def _monday(period: str) -> date:
+    period = check_period("weekly", period)
+    return date.fromisocalendar(int(period[:4]), int(period[6:]), 1)
+
+
 @router.get("/{department_id}/{period}/plan-week")
 async def plan_week(department_id: str, period: str, actor: dict = Depends(require_role(*ELEVATED_ROLES))):
     """The steps of the annual plan that fall in one ISO week (the weekly
     workbook's "This week in the plan")."""
-    period = check_period("weekly", period)
-    monday = date.fromisocalendar(int(period[:4]), int(period[6:]), 1)
+    monday = _monday(period)
     async with rls(actor) as c:
         dept = await _department(c, actor, department_id)
-        y = monday.year if monday.isocalendar()[0] == monday.year else (monday + timedelta(days=3)).year
-        if dept["code"] == "cultivation":
-            d = await _cult(c, dept["id"], y)
-            p = cp.prepare(_rules(d["rules"], y), d["rooms"], d["strains"], d["batches"], y)
-            return cp.week_events(p["batches"], p["rooms"], monday.isoformat())
-        if dept["code"] == "production":
-            d = await _prod(c, dept["id"], y)
-            for b in d["batches"]:
-                if b.get("status") == CTX:
-                    b["status"] = b.pop("_status", "")
-            p = dp.prepare(_rules(d["rules"], y), d["rooms"], d["harvests"], d["batches"], y)
-            return dp.week_events(p["batches"], monday.isoformat())
-    return []
+        return await week_events(c, dept, monday) or []
+
+
+@router.post("/{department_id}/{period}/fill/week-steps")
+async def fill_week_steps(
+    department_id: str,
+    period: str,
+    actor: dict = Depends(require_role(*ELEVATED_ROLES)),
+):
+    """The steps of the annual plan in one ISO week become WWF tasks (the
+    workbook's "Add this week's steps as tasks", cweek / dweek). A step is
+    found again by its stable id (external_ref pp-plan:<dept>:<step id>): a
+    task still pending follows the plan when the date moves, a started task
+    keeps its own dates and is counted as left. First draft by
+    qwen/qwen4-35b-a3b, reviewed and corrected."""
+    from app.api.capture import CapturePayload, CaptureTask, import_capture
+
+    period = check_period("weekly", period)
+    monday = _monday(period)
+    y = (monday + timedelta(days=3)).year
+
+    async with rls(actor) as c:
+        dept = await _department(c, actor, department_id)
+        events = await week_events(c, dept, monday)
+        if events is None:
+            raise HTTPException(409, "this department has no annual plan")
+        tag = "cplan" if dept["code"] == "cultivation" else "dplan"
+
+        refs = [
+            f"pp-plan:{dept['code']}:{e['pk']}"[:200]
+            for e in events
+        ]
+
+        existing = await c.fetch(
+            "SELECT external_ref, status, title, week_start, due_date "
+            "FROM tasks WHERE is_deleted = false AND external_ref = ANY($1::text[])",
+            refs,
+        )
+        existing_map = {r["external_ref"]: dict(r) for r in existing}
+
+    created = updated = unchanged = left = 0
+    tasks_to_send = []
+
+    for i, e in enumerate(events):
+        ref = refs[i]
+        title = (
+            f"{cp.mk(e['s'])}: {e['b']} — {cp.mk(e['r'])}"
+            if e["r"]
+            else f"{cp.mk(e['s'])}: {e['b']}"
+        )
+        description = (
+            f"{cp.en(e['s'])}: {e['b']}"
+            + (f", {cp.en(e['r']) or e['r']}" if e["r"] else "")
+            + (f", {e['p']}" if e["p"] else "")
+        )
+        start = date.fromisoformat(e["d"])
+        end = date.fromisoformat(e.get("e") or e["d"])
+
+        ex = existing_map.get(ref)
+        if ex is not None:
+            if (
+                ex["title"] == title
+                and ex["week_start"] == start
+                and ex["due_date"] == end
+            ):
+                unchanged += 1
+                continue
+            if ex["status"] != "pending":
+                left += 1
+                continue
+
+        tasks_to_send.append(
+            CaptureTask(
+                external_ref=ref,
+                title=title,
+                description=description,
+                status="pending",
+                task_type="other",
+                department=dept["code"],
+                tags=[f"plan-{_plan_year(e, y)}", tag],
+                week_start=start,
+                due_date=end,
+                reference_code=e["code"] or None,
+            )
+        )
+
+    if tasks_to_send:
+        result = await import_capture(
+            CapturePayload(
+                session_meta={"period": period, "department": dept["code"]},
+                tasks=tasks_to_send,
+            ),
+            actor,
+        )
+        created = result["created"]
+        updated = result["updated"]
+    else:
+        result = {"skipped": []}
+
+    return {
+        "week": period,
+        "steps": len(events),
+        "created": created,
+        "updated": updated,
+        "unchanged": unchanged,
+        "left": left,
+        "skipped": result["skipped"],
+    }

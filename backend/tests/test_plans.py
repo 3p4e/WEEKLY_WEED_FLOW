@@ -152,3 +152,52 @@ async def test_a_department_without_the_plan_and_scope(client, admin_headers, or
     u, otp = await create_user(client, admin_headers, role="QC_MGR", department_id=depts["qc"])
     qc = {"Authorization": f"Bearer {await login_and_set_password(client, u['username'], otp)}"}
     assert (await client.post(f"/registers/{depts['cultivation']}/{Y}/fill/cplan", headers=qc)).status_code == 404
+
+
+async def test_this_weeks_steps_become_tasks(client, admin_headers, org):
+    """The workbook's "Add this week's steps as tasks": a step is a task once;
+    a pending task follows the plan when the date moves; a started one keeps
+    its own dates and is counted as left. A plan's first cuttings fall in the
+    year before it, and are found there."""
+    from datetime import date as _d
+
+    from tests.conftest import tasks_admin_pool
+    depts = await _setup(client, admin_headers)
+    cu, h = depts["cultivation"], admin_headers
+    await _cultivation_plan(client, h, cu)
+    assert (await client.post(f"/registers/{cu}/{Y}/fill/cplan", headers=h)).status_code == 200
+    first = min((x for x in await _rows(client, h, cu, "cplan", "c_batches")), key=lambda x: x["data"]["cut"])
+    cut = _d.fromisoformat(first["data"]["cut"])
+    assert cut.year == 2026                                  # the 2027 plan starts cutting in 2026
+    iy, iw, _ = cut.isocalendar()
+    week = f"{iy}-W{iw:02d}"
+
+    steps = (await client.get(f"/registers/{cu}/{week}/plan-week", headers=h)).json()
+    assert any(s["pk"] == f"cp:{first['data']['key']}:cut" for s in steps)
+    r = (await client.post(f"/registers/{cu}/{week}/fill/week-steps", headers=h)).json()
+    assert r["steps"] == len(steps) and r["created"] == len(steps) and r["left"] == 0
+    again = (await client.post(f"/registers/{cu}/{week}/fill/week-steps", headers=h)).json()
+    assert again["created"] == 0 and again["updated"] == 0 and again["unchanged"] == len(steps)
+
+    ref = f"pp-plan:cultivation:cp:{first['data']['key']}:cut"
+    t = await tasks_admin_pool().fetchrow("SELECT * FROM tasks WHERE org_id=$1 AND external_ref=$2", org["org_id"], ref)
+    assert t["status"] == "pending" and t["week_start"] == cut and "plan-2027" in t["tags"] and t["department"] == "cultivation"
+
+    # the plan moves the cutting by a day: the pending task follows
+    from datetime import timedelta as _td
+    moved = cut + _td(days=1 if cut.weekday() < 6 else -1)        # still in the same week
+    await _patch(client, h, first, cut=moved.isoformat())
+    r = (await client.post(f"/registers/{cu}/{week}/fill/week-steps", headers=h)).json()
+    assert r["updated"] == 1
+    t = await tasks_admin_pool().fetchrow("SELECT * FROM tasks WHERE id=$1", t["id"])
+    assert t["week_start"] == moved
+
+    # once the task is under way it keeps its own date
+    await tasks_admin_pool().execute("UPDATE tasks SET status='ongoing' WHERE id=$1", t["id"])
+    first = next(x for x in await _rows(client, h, cu, "cplan", "c_batches") if x["id"] == first["id"])
+    await _patch(client, h, first, cut=cut.isoformat())
+    r = (await client.post(f"/registers/{cu}/{week}/fill/week-steps", headers=h)).json()
+    assert r["left"] == 1 and r["updated"] == 0
+    assert (await tasks_admin_pool().fetchrow("SELECT week_start FROM tasks WHERE id=$1", t["id"]))["week_start"] == moved
+
+    assert (await client.post(f"/registers/{depts['qc']}/{week}/fill/week-steps", headers=h)).status_code == 409

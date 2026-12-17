@@ -267,7 +267,7 @@ GF.views.registers = function () {
   };
   const render1 = (sec) => sec.kind === 'auto'
     ? `<div class="reg-sec" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface)">
-         <b style="font-size:13.5px">${GF.esc(AL(sec.title, sec.title_mk || sec.title))}</b> <span style="font-size:11px;color:var(--ink-3)">${AL('calculated', 'пресметано')}</span>${autoHtml(sec)}</div>`
+         <b style="font-size:13.5px">${GF.esc(AL(sec.title, sec.title_mk || sec.title))}</b> <span style="font-size:11px;color:var(--ink-3)">${AL('calculated', 'пресметано')}</span>${autoHtml(sec)}${!ro && GF.WWF.planFillButton ? GF.WWF.planFillButton((sec.definition || {}).fill) : ''}</div>`
     : sectionHtml(sec, ro).replace(/<\/div>\s*$/, extras(sec) + '</div>');
   return `<div id="registers-view" style="padding:4px 2px 40px">${head}${note}${!ro && GF.WWF.raHtml ? GF.WWF.raHtml() : ''}
     ${sections.length ? sections.map(render1).join('') : `<div style="color:var(--ink-3);font-size:13px">${AL('This department has no registers yet.', 'Овој сектор сè уште нема регистри.')}</div>`}

@@ -75,3 +75,18 @@ test('fill buttons call constant handlers; a missing-data answer is shown', asyn
   assert.equal(toast[1], 'error');
   assert.ok(toast[0].includes('first move into flowering'));
 });
+
+test('this week\'s steps become tasks through the week path', async () => {
+  const { GF, window } = load();
+  const b = dom(window, GF.WWF.planFillButton('cweek')).querySelector('button');
+  assert.equal(b.getAttribute('onclick'), "GF.WWF.planFill('cweek')");
+  const calls = []; let toast = null;
+  GF.toast = (m, k) => { toast = [m, k]; };
+  GF.WWF.regLoad = () => {};
+  GF.WWF._reg = { dept: 'd1', year: 2027, week: '2026-W49' };
+  GF.API._req = async (m, path) => { calls.push([m, path]); return { steps: 3, created: 2, updated: 0, unchanged: 0, left: 1, skipped: [] }; };
+  await GF.WWF.planFill('cweek');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['POST', '/registers/d1/2026-W49/fill/week-steps']]);
+  assert.equal(toast[1], 'success');
+  assert.ok(toast[0].includes('2 tasks from the plan') && toast[0].includes('1 started tasks'));
+});

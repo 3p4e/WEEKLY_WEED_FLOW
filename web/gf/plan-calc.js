@@ -83,7 +83,10 @@ const FILLS = {
   cplan: () => '📅 ' + AL('Build the annual plan', 'Направи го годишниот план'),
   dimport: () => '⬇ ' + AL('Load the harvests from the Cultivation plan', 'Вчитај ги бербите од планот на Одгледување'),
   dplan: () => '📅 ' + AL('Build the plan', 'Направи го планот'),
+  cweek: () => '➕ ' + AL('Add this week\'s steps as tasks', 'Додај ги чекорите од оваа недела како задачи'),
+  dweek: () => '➕ ' + AL('Add this week\'s steps as tasks', 'Додај ги чекорите од оваа недела како задачи'),
 };
+const WEEKLY = ['cweek', 'dweek'];
 
 GF.WWF.planFillButton = function (fill) {
   if (!FILLS[fill]) return '';
@@ -98,13 +101,22 @@ GF.WWF.planFill = async function (fill) {
     'Планираните серии се пресметуваат одново; сериите во тек, собраните, откажаните и рачно изменетите остануваат. Да продолжам?'))) return;
   const st = GF.WWF._reg;
   try {
-    const r = await GF.API._req('POST', `/registers/${st.dept}/${st.year}/fill/${fill}`);
+    const r = WEEKLY.includes(fill)
+      ? await GF.API._req('POST', `/registers/${st.dept}/${st.week}/fill/week-steps`)
+      : await GF.API._req('POST', `/registers/${st.dept}/${st.year}/fill/${fill}`);
     if (r.miss && r.miss.length) {
       GF.toast(AL('Data missing for the plan: ', 'Недостасуваат податоци за планот: ') + r.miss.map(bi).join('; '), 'error');
       return;
     }
     let msg;
-    if (fill === 'rooms' || fill === 'drooms') {
+    if (WEEKLY.includes(fill)) {
+      msg = (r.created || r.updated || r.left)
+        ? [r.created ? AL(`${r.created} tasks from the plan`, `${r.created} задачи од планот`) : '',
+           r.updated ? AL(`${r.updated} brought in line with the plan`, `${r.updated} усогласени со планот`) : '',
+           r.left ? AL(`⚠ ${r.left} started tasks have another date than the plan`, `⚠ ${r.left} започнати задачи имаат друг датум од планот`) : '']
+            .filter(Boolean).join(' · ')
+        : AL('No new steps for this week', 'Нема нови чекори за оваа недела');
+    } else if (fill === 'rooms' || fill === 'drooms') {
       msg = r.rows ? AL(`${r.rows} rooms from the layout — enter the capacity`, `${r.rows} простории од распоредот — внесете го капацитетот`)
                    : AL('The rooms are already entered', 'Просториите веќе се внесени');
     } else if (fill === 'dimport') {
