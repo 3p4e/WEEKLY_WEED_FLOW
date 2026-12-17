@@ -207,6 +207,20 @@ def _num(v: str) -> float:
     return float(v.replace(" ", "").replace(",", "."))
 
 
+def _amount(v: str) -> float:
+    """An MKD amount as the workbooks write it: '1 250 000', '1.250.000,50',
+    '1250000.5'. Spaces and dots as thousands separators, a comma as the
+    decimal mark when both appear."""
+    t = v.replace(" ", "").replace("\u00a0", "")
+    if "," in t and "." in t:
+        t = t.replace(".", "").replace(",", ".")
+    elif "," in t:
+        t = t.replace(",", ".")
+    elif t.count(".") > 1:
+        t = t.replace(".", "")
+    return float(t)
+
+
 def validate_row(section, data: dict) -> dict:
     if not isinstance(data, dict):
         raise HTTPException(422, "data must be an object of field -> value")
@@ -242,6 +256,11 @@ def validate_row(section, data: dict) -> dict:
                 raise HTTPException(422, f"field '{k}' is below its minimum {f['min']}")
             if f.get("max") is not None and n > float(f["max"]):
                 raise HTTPException(422, f"field '{k}' is above its maximum {f['max']}")
+        if v and t == "amount":
+            try:
+                _amount(v)
+            except ValueError:
+                raise HTTPException(422, f"field '{k}' must be an amount")
         if v and t == "select" and f.get("opts") and v not in f["opts"]:
             raise HTTPException(422, f"'{v}' is not an option of field '{k}'")
         out[k] = v

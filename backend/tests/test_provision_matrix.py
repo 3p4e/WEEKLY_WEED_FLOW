@@ -25,8 +25,13 @@ def test_top_level_departments_match_demo_org():
     # The live demo seeds these same departments server-side (app/demo_org.py),
     # plus the sub-departments, which provisioning deliberately skips.
     from app.demo_org import _DEPARTMENTS
+    from app.workbook_departments import ADDED_BY_D1
     top = [code for code, _en, _mk, parent in _DEPARTMENTS if parent is None]
-    assert top == CANONICAL
+    # D1 (docs/CONSOLIDATION-WORKBOOKS-2026-12.md) added QP and Procurement to
+    # the demo org. Provisioning deliberately does not: it creates a manager +
+    # two operators per department, and neither has a manager role yet (QP is
+    # a person-level role; Procurement has none). Revisit with the role model.
+    assert top == CANONICAL + list(ADDED_BY_D1)
     # A sub-department hangs off a TOP-LEVEL parent that precedes it in the
     # tuple — the seeder resolves parent_id from what it has already inserted.
     seen = set()

@@ -286,7 +286,33 @@ input,textarea,select{font-family:inherit;color:var(--ink)}
    now the same label as every nav group. */
 .side-label{padding:0 14px;font-size:10px;font-weight:800;letter-spacing:.14em;color:var(--ink-4);
   text-transform:uppercase;margin-bottom:6px}
-.dept-list{padding:0 10px;display:flex;flex-direction:column;gap:1px;overflow-y:auto;flex:1}
+.dept-list{padding:0 10px;display:flex;flex-direction:column;gap:1px;flex:0 0 auto}
+/* Blaze — the department workbooks' flame button (gf/blaze.js). Its standard
+   place is the rail's empty fill, just below the menu items: the dock takes
+   whatever height the menu leaves and holds the flame at its top. Dragged
+   out, it floats (fixed) where it was dropped; dragged back onto the rail it docks. */
+.blaze-dock{flex:1 0 auto;display:flex;justify-content:center;align-items:flex-start;padding:14px 0 10px;min-height:96px}
+.blaze-fab{position:relative;width:68px;height:68px;border-radius:50%;border:2px solid rgba(255,140,40,.55);
+  background:var(--surface-2,#102219);padding:0;overflow:visible;cursor:grab;touch-action:none;
+  box-shadow:0 6px 18px rgba(0,0,0,.28);display:grid;place-items:center;transition:border-color .2s,box-shadow .2s}
+.blaze-fab:hover{border-color:rgba(255,160,40,.9);box-shadow:0 0 0 4px rgba(255,140,40,.12),0 6px 18px rgba(0,0,0,.28)}
+.blaze-fab:focus-visible{outline:2px solid var(--primary,#2BE8A0);outline-offset:3px}
+.blaze-fab.floating{position:fixed;z-index:70}
+.blaze-fab[hidden]{display:none}
+.blaze-fab.moving{cursor:grabbing}
+.blaze-fab.over{border-color:#f6c343;box-shadow:0 0 0 6px rgba(246,195,67,.25)}
+.blaze-fab img{width:118%;height:118%;margin:-9%;object-fit:contain;pointer-events:none;transform-origin:50% 100%;
+  animation:blaze-idle 3.2s ease-in-out infinite,blaze-glow 1.9s ease-in-out infinite}
+.blaze-fab video{position:absolute;inset:-6%;width:112%;height:112%;border-radius:50%;object-fit:contain;pointer-events:none;opacity:0;transition:opacity .4s}
+.blaze-fab.vid video{opacity:1}
+.blaze-fab.vid img{opacity:0}
+html.ai-working .blaze-fab img{opacity:1;animation:blaze-work .7s ease-in-out infinite,blaze-glow .6s ease-in-out infinite}
+html.ai-working .blaze-fab.vid video{opacity:0}
+.blaze-fab.moving img{animation:none}
+@keyframes blaze-idle{0%,100%{transform:rotate(-2deg) scale(1,1)}25%{transform:rotate(.5deg) scale(1.01,1.035)}50%{transform:rotate(2deg) scale(1,1.01)}75%{transform:rotate(-.5deg) scale(.995,1.04)}}
+@keyframes blaze-glow{0%,100%{filter:drop-shadow(0 0 3px rgba(255,140,40,.35)) brightness(1)}40%{filter:drop-shadow(0 0 8px rgba(255,160,40,.55)) brightness(1.06)}70%{filter:drop-shadow(0 0 5px rgba(255,120,30,.45)) brightness(.98)}}
+@keyframes blaze-work{0%,100%{transform:rotate(-4deg) scale(1,1)}50%{transform:rotate(4deg) scale(1.04,1.1)}}
+@media (prefers-reduced-motion: reduce){.blaze-fab img,html.ai-working .blaze-fab img{animation:none}}
 .dept-row{display:flex;align-items:center;gap:10px;padding:6px 12px;border-radius:7px;cursor:pointer;
   font-size:12.5px;font-weight:600;color:var(--ink-2);transition:background .15s,transform 160ms cubic-bezier(0.23, 1, 0.32, 1)}
 .dept-row:hover{background:rgba(var(--accent-rgb),.07);color:var(--ink)}

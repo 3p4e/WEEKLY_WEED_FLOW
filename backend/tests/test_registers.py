@@ -233,3 +233,28 @@ async def test_scoped_manager_sees_only_own_registers(client, admin_headers, org
                                                    "data": {}}, headers=headers)
     assert r.status_code == 404
     assert (await client.post("/registers/sections/sync", headers=headers)).status_code == 403
+
+
+def test_amount_parsing_follows_the_workbook_notation():
+    from app.api.registers import _amount
+    assert _amount("1 250 000") == 1250000
+    assert _amount("1.250.000,50") == 1250000.5
+    assert _amount("1250000.5") == 1250000.5
+    assert _amount("61,5") == 61.5
+
+
+async def test_amount_fields_are_checked(client, admin_headers, org):
+    depts, _ = await _setup(client, admin_headers, org)
+    for mode in ("plan", "annual", "ops"):
+        for s in (await client.get("/registers/sections", params={"department_id": depts["qc"], "mode": mode},
+                                   headers=admin_headers)).json():
+            f = next((f for f in s["definition"].get("fields", []) if f.get("type") == "amount"), None)
+            if f:
+                r = await client.post("/registers/rows", json={"section_id": s["id"], "period": "2026",
+                                                               "data": {f["k"]: "много"}}, headers=admin_headers)
+                assert r.status_code == 422 and "amount" in r.json()["detail"]
+                r = await client.post("/registers/rows", json={"section_id": s["id"], "period": "2026",
+                                                               "data": {f["k"]: "1 250 000,50"}}, headers=admin_headers)
+                assert r.status_code == 201, r.text
+                return
+    raise AssertionError("no amount field in QC's year sections")

@@ -89,11 +89,13 @@ function cell(sec, row, f, ro) {
     const opts = (f.opts || []).map(o => `<option value="${GF.esc(o)}"${o === v ? ' selected' : ''}>${GF.esc(bi(o))}</option>`).join('');
     const extra = v && !(f.opts || []).includes(v) ? `<option value="${GF.esc(v)}" selected>${GF.esc(v)}</option>` : '';
     input = `<select ${id} ${on} style="${inSt}"><option value=""></option>${opts}${extra}</select>`;
-  } else if (f.type === 'textarea') {
+  } else if (f.type === 'textarea' || f.type === 'log') {      // log: dated progress notes
     input = `<textarea ${id} ${on} rows="2" style="${inSt};resize:vertical">${GF.esc(v)}</textarea>`;
   } else {
     const type = f.type === 'date' ? 'date' : 'text';
-    const num = f.type === 'number' ? ` inputmode="decimal" placeholder="${f.min != null ? f.min : ''}${f.max != null ? '–' + f.max : ''}"` : '';
+    const num = f.type === 'number' ? ` inputmode="decimal" placeholder="${f.min != null ? f.min : ''}${f.max != null ? '–' + f.max : ''}"`
+      : f.type === 'amount' ? ` inputmode="decimal" placeholder="MKD"`
+      : f.type === 'days' ? ` placeholder="${AL('e.g. Mon,Wed,Fri', 'пр. Пон,Сре,Пет')}"` : '';
     const list = f.list && f.list.length ? ` list="reg-list-${sec.id}-${GF.esc(f.k)}"` : '';
     input = `<input type="${type}" ${id} ${on} value="${GF.esc(v)}"${num}${list} style="${inSt}">`;
   }
