@@ -74,7 +74,7 @@ GF.WWF.compileDocument = async () => {
 
 // Custom-range preview: draft a report/plan for an arbitrary start→end interval
 // WITHOUT persisting it (for looking ahead before the scheduled submission day).
-// The scheduled Fri→Thu week stays the only stored/lockable record — this is a
+// The scheduled Sat→Fri (R14) week stays the only stored/lockable record — this is a
 // throwaway draft the user can review + export to PDF.
 GF.WWF.previewDocument = async () => {
   const st = GF.WWF._report, ds = GF.WWF._doc;
@@ -414,7 +414,7 @@ GF.WWF._renderDocPanel = () => {
 
   // Custom-range control (elevated only): draft a report/plan for ANY interval
   // ahead of the scheduled submission day. Produces a non-persisted preview the
-  // user can review + export; the scheduled Fri→Thu week stays the only stored,
+  // user can review + export; the scheduled Sat→Fri (R14) week stays the only stored,
   // lockable record. Values live in GF.WWF._doc so they survive re-render.
   const inStyle = 'font:inherit;padding:5px 8px;border:1px solid var(--line,rgba(43,232,160,.12));border-radius:7px;background:var(--surface,#0B1913);color:var(--ink,#DDF3E9)';
   const rangeControls = elevated ? `
@@ -530,6 +530,32 @@ GF.WWF._renderDocPanel = () => {
         ${narHtml}
       </div>`;
     }).join('');
+    // Department registers (content v3, Phase 3): the workbook's own weekly
+    // registers for the ISO week, read-only here — they are edited in the
+    // Registers view, row by row, until the week is locked.
+    const biHalf = (t) => { if (typeof t !== 'string') return ''; const i = t.indexOf(' | ');
+      return i < 0 ? t : (GF.state.lang === 'mk' ? t.slice(0, i) : t.slice(i + 3)); };
+    const regHtml = (c.registers || []).map(dep => {
+      const secs = (dep.sections || []).filter(sec => (sec.rows || []).length);
+      if (!secs.length) return '';
+      const body = secs.map(sec => {
+        if (sec.kind === 'text') {
+          return `<div style="margin:6px 0"><b style="font-size:12.5px">${GF.esc(AL(sec.title, sec.title_mk || sec.title))}</b>
+            <ul style="margin:4px 0 0 18px;font-size:12.5px">${sec.rows.map(r => `<li>${GF.esc((r.data || {}).text || '')}</li>`).join('')}</ul></div>`;
+        }
+        const fields = ((sec.definition || {}).fields || []).filter(f => f && f.k);
+        return `<div style="margin:8px 0"><b style="font-size:12.5px">${GF.esc(AL(sec.title, sec.title_mk || sec.title))}</b>
+          <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;font-size:12px;margin-top:4px">
+          <tr>${fields.map(f => `<th style="text-align:left;padding:3px 6px;color:var(--ink-2);font-weight:600;border-bottom:1px solid var(--line)">${GF.esc(biHalf(f.t))}</th>`).join('')}</tr>
+          ${sec.rows.map(r => `<tr>${fields.map(f => `<td style="padding:3px 6px;border-bottom:1px solid var(--line);white-space:pre-wrap">${GF.esc(biHalf(String((r.data || {})[f.k] ?? '')))}</td>`).join('')}</tr>`).join('')}
+          </table></div></div>`;
+      }).join('');
+      return `<div style="border:1px solid var(--line,rgba(43,232,160,.12));border-radius:9px;padding:10px 12px;margin:8px 0;background:var(--surface,#0B1913)">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:13px">${GF.esc(AL((dep.department || {}).name, (dep.department || {}).name_mk))}</b>
+          <span style="font-size:11px;color:var(--ink-3)">${GF.esc(dep.period || '')}</span><div style="flex:1"></div>
+          ${editable ? `<button class="btn btn-sm" onclick="GF.WWF._reg.dept='${GF.esc((dep.department || {}).id || '')}';GF.WWF._reg.week='${GF.esc(dep.period || '')}';GF.WWF._reg.data=null;GF.setView('registers')">${AL('Edit registers', 'Уреди регистри')}</button>` : ''}</div>
+        ${body}</div>`;
+    }).join('');
     const ribbonLbl = isPreview ? AL('Activity ribbon — logged work by SOP', 'Лента на активност — работа по СОП')
                                 : AL('Week ribbon — logged work by SOP', 'Неделна лента — работа по СОП');
     body = `<div style="padding:14px 16px">
@@ -553,6 +579,7 @@ GF.WWF._renderDocPanel = () => {
             `<span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${GF.esc(b.color)};margin-right:4px;vertical-align:middle"></span>${GF.esc(b.sop)}</span>`).join('')}
         </div>` : ''}
       ${GF.WWF._docMetricsHtml(c.metrics)}
+      ${regHtml ? `<div style="font-weight:700;font-size:14px;margin:14px 0 4px">${AL('Department registers', 'Регистри на секторите')}</div>${regHtml}` : ''}
       ${tsections ? `<div style="font-weight:700;font-size:14px;margin:14px 0 4px">${AL('Department status', 'Статус по оддели')}
         <span style="font-size:11px;color:var(--ink-3);font-weight:400;margin-left:6px">${AL('metric grids are manual entry — edit, save, approve', 'метриките се рачен внес — уредете, зачувајте, одобрете')}</span></div>${tsections}` : ''}
       ${sections ? `<div style="font-weight:700;font-size:14px;margin:14px 0 4px">${AL('AI sections', 'АИ секции')}

@@ -36,7 +36,7 @@ test('tasks module: roles=null, correct keys', () => {
   // handoffs list is addressed to every manager role, and the audit module
   // admits only QA/QC/QP.
   const expectedKeys = ['depthome','mywork','board','timeline','calendar','myday','team',
-    'coord','approvals','dash','report','inbox','search','import','intake'];
+    'coord','approvals','dash','report','registers','signoffs','inbox','search','import','intake'];
   assert.deepEqual(toJS(mod.keys), expectedKeys);
   close();
 });
@@ -83,7 +83,7 @@ test('analytics module: correct roles (all elevated) and keys', () => {
   const { GF, close } = loadModules();
   const mod = GF.moduleById('analytics');
   assert.deepEqual(toJS(mod.roles), toJS(GF.ELEVATED_MODULE_ROLES));
-  assert.deepEqual(toJS(mod.keys), ['analytics','execreport','workload','exec']);
+  assert.deepEqual(toJS(mod.keys), ['analytics','execreport','decisions','workload','exec']);
   close();
 });
 

@@ -1,5 +1,5 @@
 /* analytics-view.js — cross-week trends for managers and executives.
-   Data: GET /reports/analytics (weekly Fri→Thu buckets; deliberately
+   Data: GET /reports/analytics (weekly Sat→Fri (R14) buckets; deliberately
    hour-free — counts of tasks and logged sessions, never durations).
 
    Charts are inline SVG/HTML, CSP-clean, themed via --ch-a/--ch-b chart

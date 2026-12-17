@@ -1,7 +1,7 @@
 """Weekly Plan & Report DOCUMENTS — compile → review → lock → export.
 
 The weekly report stops being a transient screen: POST /compile assembles a
-stored document for the Fri→Thu week — the full task listing (complete
+stored document for the Sat→Fri (R14) week — the full task listing (complete
 descriptions, parameters, start date+hour, progress notes), the work-session
 RIBBON (7 days × 24h, every logged session stretched over its real local-time
 extent, color-keyed by SOP reference code), metrics derived from it (per-SOP
@@ -29,8 +29,11 @@ from pydantic import BaseModel, Field, field_validator
 from app.api.ai import _letta_message
 from app.api.ai import normalize_ai_reply as _normalize_ai_reply
 from app.api.weekwindow import TASK_COLS as _COLS
-from app.api.weekwindow import (activity_window_sql, fri_thu as _fri_thu, task_row as _task_row,
+from app.api.weekwindow import (activity_window_sql, legacy_fri_thu as _legacy_fri_thu,
+                                report_window as _report_window, task_row as _task_row,
                                 week_label, window_iso_week)
+from app.api.registers import registers_for
+from app.api.signoffs import _doc_and_lines as _signoff_lines, read_guard, signoff_applies
 from app.db import rls, rls_users
 from app.deps import dept_scope, is_dept_scoped_role, require_role, uuid_or_404
 from app.roles import DEPT_SCOPED_ROLES, ELEVATED_ROLES, EXECUTIVE_ROLES, MANAGER_ROLES
@@ -113,11 +116,11 @@ def _dept_clause(param: str) -> str:
     return f" AND t.department_id = ANY(app.dept_family({param})) "
 
 
-async def _fetch_window_tasks(c, fri: date, thu: date, kind: str,
+async def _fetch_window_tasks(c, wstart: date, wend: date, kind: str,
                               dept_id: str | None = None) -> list[dict]:
     dept_clause = _dept_clause("$4") if dept_id else " "
     if kind == "report":
-        args = [fri, thu, TZ.key] + ([dept_id] if dept_id else [])
+        args = [wstart, wend, TZ.key] + ([dept_id] if dept_id else [])
         rows = await c.fetch(
             f"SELECT {_COLS} FROM tasks t "
             f"WHERE t.is_deleted=false "
@@ -126,13 +129,13 @@ async def _fetch_window_tasks(c, fri: date, thu: date, kind: str,
             f"ORDER BY t.department, t.created_at", *args)
     else:  # plan: the target week's still-open work PLUS carryover.
         # A Plan for a given week shows every open (non-completed) task that is
-        # due/scheduled on or before the END of that week (thu) — i.e. this
+        # due/scheduled on or before the END of that week (wend) — i.e. this
         # week's planned tasks AND all still-open earlier tasks that carried
         # over — plus undated backlog (no week_start and no due_date). Tasks
         # explicitly scheduled for a LATER week are excluded, so different weeks
         # now produce different Plans instead of one identical all-open dump.
         plan_clause = _dept_clause("$2") if dept_id else " "
-        args = [thu] + ([dept_id] if dept_id else [])
+        args = [wend] + ([dept_id] if dept_id else [])
         rows = await c.fetch(
             f"SELECT {_COLS} FROM tasks t "
             f"WHERE t.is_deleted=false AND t.is_archived=false AND t.status <> 'completed' "
@@ -601,6 +604,28 @@ async def _prefill_template_narratives(sections: list[dict], tasks: list[dict],
     await asyncio.gather(*(one(s) for s in sections))
 
 
+async def _week_registers(c, department: dict | None, org_depts, start: date) -> list[dict]:
+    """The department registers (Phase 3, app.api.registers) of the ISO week a
+    report window is numbered by — one entry per department, its weekly
+    sections in order with their rows. A per-department document carries its
+    own; an org-wide document every top-level department's that has any.
+    Calculated sections (the workbook's `auto` views) are not stored, so they
+    are left out."""
+    iso_year, iso_week = window_iso_week(start)
+    period = f"{iso_year}-W{iso_week:02d}"
+    if department is not None:
+        depts = [department]
+    else:
+        depts = [{"id": str(d["id"]), "code": d["code"], "name": d["name"],
+                  "name_mk": d["name_mk"] or d["name"]} for d in org_depts]
+    out = []
+    for d in depts:
+        sections = [s for s in await registers_for(c, d["id"], "weekly", period) if s["kind"] != "auto"]
+        if sections:
+            out.append({"department": d, "period": period, "sections": sections})
+    return out
+
+
 async def _compile_content(user: dict, kind: str, start: date, end: date, custom: bool,
                            dept_id: str | None = None) -> dict:
     """Assemble the full document content for [start, end]. Shared by the
@@ -622,21 +647,41 @@ async def _compile_content(user: dict, kind: str, start: date, end: date, custom
         prior = await _fetch_sessions(c, start - timedelta(days=4 * span),
                                       start - timedelta(days=1), dept_id) if kind == "report" else []
         bindings = await _ai_bindings(c, kind)
+        registers = [] if custom else await _week_registers(c, department, org_depts, start)
 
     metrics = _metrics(tasks, sessions, prior) if kind == "report" else {}
     period = _period(start, end, custom)
     template_sections = _template_sections(department, org_depts, tasks)
+    # Phase 3: a department that keeps its workbook registers in WWF reports
+    # through them; the old fixed grid (_TEMPLATE_REGISTRY) is dropped for it.
+    with_registers = {r["department"]["code"] for r in registers if r["sections"]}
+    template_sections = [t for t in template_sections
+                         if not (set(t.get("department_codes") or ()) & with_registers)]
     await _prefill_template_narratives(template_sections, tasks, bindings)
     return {
-        "content_version": 2,
+        "content_version": 3,
         "kind": kind, "period": period,
         "department": department,          # null = org-wide document
         "tasks": tasks,
         "ribbon": _ribbon_segments(sessions) if kind == "report" else [],
         "metrics": metrics,
         "template_sections": template_sections,
+        "registers": registers,
         "ai_sections": await _ai_sections(kind, _ai_context(kind, period, tasks, metrics), bindings),
     }
+
+
+def _week_starts(ref: date, kind: str) -> tuple[date, date]:
+    """(R14 window start, pre-R14 Friday start) of the week a read asks for.
+
+    Documents compiled before R14 (D2, 17.12.2026) are stored under the Friday
+    of the retired Fri→Thu window. Reads look for both so those stay readable;
+    compiles always write the R14 Saturday."""
+    wstart, _ = _report_window(ref)
+    legacy, _ = _legacy_fri_thu(ref)
+    if kind == "plan":
+        wstart, legacy = wstart + timedelta(days=7), legacy + timedelta(days=7)
+    return wstart, legacy
 
 
 @router.post("/compile")
@@ -647,20 +692,20 @@ async def compile_document(body: CompileReq, user: dict = Depends(require_role(*
         ref = date.fromisoformat(body.ref_date) if body.ref_date else facility_today()
     except ValueError:
         raise HTTPException(422, "ref_date must be ISO format YYYY-MM-DD")
-    fri, thu = _fri_thu(ref)
+    wstart, wend = _report_window(ref)
     if body.kind == "plan":
-        fri, thu = fri + timedelta(days=7), thu + timedelta(days=7)
+        wstart, wend = wstart + timedelta(days=7), wend + timedelta(days=7)
 
     dept_id = _effective_dept_id(user, body.department_id)
-    content = await _compile_content(user, body.kind, fri, thu, custom=False, dept_id=dept_id)
+    content = await _compile_content(user, body.kind, wstart, wend, custom=False, dept_id=dept_id)
     async with rls(user) as c:
-        row = await _upsert_document(c, user, body.kind, fri, thu, content, dept_id)
+        row = await _upsert_document(c, user, body.kind, wstart, wend, content, dept_id)
         if row is None:
             raise HTTPException(409, "Document for this week is locked — it is the submitted record")
     return _doc_row(row)
 
 
-async def _upsert_document(c, user: dict, kind: str, fri: date, thu: date,
+async def _upsert_document(c, user: dict, kind: str, wstart: date, wend: date,
                            content: dict, dept_id: str | None):
     """One draft row per scope per week. The two partial unique indexes
     (migration 0010) need matching inference predicates — a plain ON CONFLICT
@@ -678,7 +723,7 @@ async def _upsert_document(c, user: dict, kind: str, fri: date, thu: date,
         "SELECT status FROM weekly_documents"
         " WHERE org_id=$1 AND kind=$2 AND week_start=$3"
         "   AND department_id IS NOT DISTINCT FROM $4",
-        user["org_id"], kind, fri, dept_id)
+        user["org_id"], kind, wstart, dept_id)
     if existing is not None and existing["status"] != "draft":
         return None
     try:
@@ -690,7 +735,7 @@ async def _upsert_document(c, user: dict, kind: str, fri: date, thu: date,
                 "   SET content=EXCLUDED.content, updated_at=now()"
                 "   WHERE weekly_documents.status='draft'"
                 " RETURNING *",
-                user["org_id"], kind, fri, thu, content, user["id"])
+                user["org_id"], kind, wstart, wend, content, user["id"])
         return await c.fetchrow(
             "INSERT INTO weekly_documents(org_id, kind, week_start, week_end, content, created_by, department_id)"
             " VALUES ($1,$2,$3,$4,$5,$6,$7)"
@@ -698,7 +743,7 @@ async def _upsert_document(c, user: dict, kind: str, fri: date, thu: date,
             "   SET content=EXCLUDED.content, updated_at=now()"
             "   WHERE weekly_documents.status='draft'"
             " RETURNING *",
-            user["org_id"], kind, fri, thu, content, user["id"], dept_id)
+            user["org_id"], kind, wstart, wend, content, user["id"], dept_id)
     except asyncpg.InsufficientPrivilegeError:
         # The row was locked between the read above and this write: the RLS
         # UPDATE policy refused to touch a non-draft row. Same answer as the
@@ -721,7 +766,7 @@ async def preview_document(body: PreviewReq, user: dict = Depends(require_role(*
     """Draft a report/plan for an ARBITRARY date interval WITHOUT persisting it —
     for looking ahead / back before the scheduled submission day. Deliberately
     not written to weekly_documents: the stored record is keyed one row per
-    Fri→Thu week (UNIQUE org_id,kind,week_start) and only the scheduled week is
+    Sat→Fri (R14) week (UNIQUE org_id,kind,week_start) and only the scheduled week is
     the submitted record. This returns the same content shape as a compiled doc
     (so the panel renders it identically) with a synthetic 'preview' envelope;
     export it via POST /export-range.pdf. Locking is intentionally unavailable."""
@@ -761,15 +806,16 @@ async def get_document(kind: str = "report", ref_date: str | None = None,
         ref = date.fromisoformat(ref_date) if ref_date else facility_today()
     except ValueError:
         raise HTTPException(422, "ref_date must be ISO format YYYY-MM-DD")
-    fri, _thu = _fri_thu(ref)
-    if kind == "plan":
-        fri = fri + timedelta(days=7)
+    wstart, legacy = _week_starts(ref, kind)
     dept_id = _effective_dept_id(user, department_id)
     async with rls(user) as c:
         # IS NOT DISTINCT FROM matches NULL (org-wide) and a uuid in one statement.
+        # A document stored under the R14 Saturday wins over a pre-R14 one.
         row = await c.fetchrow(
-            "SELECT * FROM weekly_documents WHERE kind=$1 AND week_start=$2"
-            " AND department_id IS NOT DISTINCT FROM $3::uuid", kind, fri, dept_id)
+            "SELECT * FROM weekly_documents WHERE kind=$1 AND week_start = ANY($2::date[])"
+            " AND department_id IS NOT DISTINCT FROM $3::uuid"
+            " ORDER BY (week_start = $4) DESC LIMIT 1",
+            kind, [wstart, legacy], dept_id, wstart)
     if row is None:
         raise HTTPException(404, "No document compiled for this week")
     return _doc_row(row)
@@ -792,9 +838,7 @@ async def documents_status(kind: str = "report", ref_date: str | None = None,
         ref = date.fromisoformat(ref_date) if ref_date else facility_today()
     except ValueError:
         raise HTTPException(422, "ref_date must be ISO format YYYY-MM-DD")
-    fri, _thu = _fri_thu(ref)
-    if kind == "plan":
-        fri = fri + timedelta(days=7)
+    wstart, legacy = _week_starts(ref, kind)
 
     scope = dept_scope(user)
     if is_dept_scoped_role(user) and not scope:
@@ -810,7 +854,9 @@ async def documents_status(kind: str = "report", ref_date: str | None = None,
             " WHERE is_active=true AND parent_id IS NULL ORDER BY name")
         docs = await c.fetch(
             "SELECT id, department_id, status, updated_at FROM weekly_documents"
-            " WHERE kind=$1 AND week_start=$2", kind, fri)
+            " WHERE kind=$1 AND week_start = ANY($2::date[])"
+            " ORDER BY (week_start = $3)", kind, [wstart, legacy], wstart)
+    # ascending on "is the R14 row", so an R14 document overwrites a legacy one
     by_dept = {(str(d["department_id"]) if d["department_id"] else None): d for d in docs}
 
     def _entry(doc):
@@ -827,7 +873,7 @@ async def documents_status(kind: str = "report", ref_date: str | None = None,
         org_wide = None
     else:
         org_wide = _entry(by_dept.get(None))
-    return {"kind": kind, "week_start": fri.isoformat(),
+    return {"kind": kind, "week_start": wstart.isoformat(),
             "org_wide": org_wide, "departments": departments}
 
 
@@ -971,6 +1017,10 @@ async def lock_document(doc_id: str, user: dict = Depends(require_role(*ELEVATED
         _scope_guard(user, cur)
         if cur["status"] == "locked":
             raise HTTPException(409, "Already locked")
+        _doc, lines = await _signoff_lines(c, doc_id)
+        if signoff_applies(lines):
+            raise HTTPException(409, "This department report is submitted by signing it as prepared"
+                                     " (POST /reports/documents/{id}/sign) — three-step sign-off, D4")
         row = await c.fetchrow(
             "UPDATE weekly_documents SET status='locked', locked_by=$2, locked_at=now(), updated_at=now()"
             " WHERE id=$1 AND status='draft' RETURNING *", doc_id, user["id"])
@@ -1018,7 +1068,7 @@ def _color(v, fallback: str = "#8A99B0") -> str:
 
 def _ribbon_svg(segments: list[dict], week_start: str, days: int = 7) -> str:
     """Server-rendered N×24h ribbon for the PDF (light, static, WeasyPrint-safe
-    concrete colors). N is 7 for the scheduled Fri→Thu week and the span of a
+    concrete colors). N is 7 for the scheduled Sat→Fri (R14) week and the span of a
     custom range otherwise. The live panel has a SECOND, theme-adaptive renderer
     (GF.WWF._ribbonSvg in web/gf/document-view.js) — two renderers on purpose:
     one static print target, one interactive themed DOM. They must stay aligned
@@ -1215,6 +1265,47 @@ def _pdf_template_sections(c: dict, is_locked: bool) -> str:
     return f'<h2>Department status <span class="mk">Статус по оддели</span></h2>{out}' if out else ""
 
 
+def _bi(label: str) -> tuple[str, str]:
+    """'Македонски | English' -> ('English', 'Македонски')."""
+    if isinstance(label, str) and " | " in label:
+        mk, en = label.split(" | ", 1)
+        return en, mk
+    return (label or ""), ""
+
+
+def _pdf_registers(c: dict) -> str:
+    """The department registers (Phase 3): one table per section that has rows,
+    columns in the workbook's field order, headers English over Macedonian.
+    Sections with no entries this week are listed by name, not drawn empty."""
+    out = ""
+    for dep in c.get("registers") or []:
+        d = dep.get("department") or {}
+        body, empty = "", []
+        for sec in dep.get("sections") or []:
+            rows = sec.get("rows") or []
+            if not rows:
+                empty.append(sec.get("title") or sec.get("key") or "")
+                continue
+            head = f'<h3>{_e(sec.get("title") or "")} <span class="sub">/ {_e(sec.get("title_mk") or "")}</span></h3>'
+            if sec.get("kind") == "text":
+                items = "".join(f'<li>{_nl((r.get("data") or {}).get("text") or "")}</li>' for r in rows)
+                body += f'<div class="tsec">{head}<ul>{items}</ul></div>'
+                continue
+            fields = [f for f in (sec.get("definition") or {}).get("fields", []) if isinstance(f, dict) and f.get("k")]
+            ths = "".join(f'<th>{_e(_bi(f.get("t"))[0])}<br><span class="sub">{_e(_bi(f.get("t"))[1])}</span></th>'
+                          for f in fields)
+            trs = "".join("<tr>" + "".join(f'<td>{_nl(str((r.get("data") or {}).get(f["k"], "") or ""))}</td>'
+                                           for f in fields) + "</tr>" for r in rows)
+            body += f'<div class="tsec">{head}<table class="grid reg"><tr>{ths}</tr>{trs}</table></div>'
+        if empty:
+            body += (f'<p class="sub">No entries this week / Нема внесови оваа недела: '
+                     f'{_e("; ".join(empty))}</p>')
+        if body:
+            out += (f'<div class="sec"><h3>{_e(d.get("name") or "")} <span class="sub">/ '
+                    f'{_e(d.get("name_mk") or "")} · {_e(dep.get("period") or "")}</span></h3>{body}</div>')
+    return f'<h2>Department registers <span class="mk">Регистри по оддели</span></h2>{out}' if out else ""
+
+
 def _pdf_ai_sections(c: dict, is_locked: bool) -> str:
     out = ""
     ids = _content_task_ids(c)
@@ -1316,6 +1407,7 @@ def _pdf_html(doc: dict, people: dict) -> str:
     </style></head><body>
     {watermark}
     {_pdf_cover(doc, c, who)}
+    {_pdf_registers(c)}
     {_pdf_template_sections(c, is_locked)}
     {_pdf_ai_sections(c, is_locked)}
     {f'<h2>Week ribbon — logged work by SOP <span class="mk">Работа по SOP</span></h2>{ribbon}<div>{legend}</div>' if ribbon else ''}
@@ -1330,9 +1422,10 @@ async def export_pdf(doc_id: str, user: dict = Depends(require_role(*ELEVATED_RO
     uuid_or_404(doc_id, "Document not found")
     async with rls(user) as c:
         row = await c.fetchrow("SELECT * FROM weekly_documents WHERE id=$1", doc_id)
-    if row is None:
-        raise HTTPException(404, "Document not found")
-    _scope_guard(user, row)
+        if row is None:
+            raise HTTPException(404, "Document not found")
+        # dept scope, widened to the report's signers (QA reviews every department)
+        await read_guard(c, user, doc_id)
     doc = _doc_row(row)
     people = await roster(user)
     # Imported lazily: weasyprint pulls native libs (pango/cairo) — the app
@@ -1525,6 +1618,7 @@ def _html_export(doc: dict, people: dict) -> str:
   <tr><td class="k">Generated / Генерирано</td><td>{datetime.now(TZ).strftime("%Y-%m-%d %H:%M")} {_e(TZ.key)}</td></tr>
 </table>
 {_html_kpis(c) if kind == "report" else ""}
+{_pdf_registers(c)}
 {_html_narratives(c, is_locked)}
 {f'<h2>Week ribbon — logged work by SOP <span class="mk">Работа по SOP</span></h2><div class="ribbon-wrap">{ribbon}</div><div>{legend}</div>' if ribbon else ''}
 {_html_task_details(c, who)}
@@ -1538,9 +1632,10 @@ async def export_html(doc_id: str, user: dict = Depends(require_role(*ELEVATED_R
     uuid_or_404(doc_id, "Document not found")
     async with rls(user) as c:
         row = await c.fetchrow("SELECT * FROM weekly_documents WHERE id=$1", doc_id)
-    if row is None:
-        raise HTTPException(404, "Document not found")
-    _scope_guard(user, row)
+        if row is None:
+            raise HTTPException(404, "Document not found")
+        # dept scope, widened to the report's signers (QA reviews every department)
+        await read_guard(c, user, doc_id)
     doc = _doc_row(row)
     people = await roster(user)
     dept = (doc["content"].get("department") or {}).get("code")

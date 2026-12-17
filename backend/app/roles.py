@@ -7,7 +7,8 @@ department managers plus the Qualified Person, and base staff.
   ADMIN                                    — system administrator (DB-seeded only)
   OWNER, CEO, COO                          — executives (OWNER = the business owner)
   QA_MGR, QC_MGR, PR_MGR, WH_MGR,          — department managers (one rank)
-  SE_MGR, CU_MGR, IR_MGR, MU_MGR, QP        (QP = Qualified Person)
+  SE_MGR, CU_MGR, IR_MGR, MU_MGR, PC_MGR,  (PC_MGR = Procurement, owner decision D6)
+  QP                                        (QP = Qualified Person)
   USER                                     — department staff / operators
 
 Where the floor's work changes hands (owner's model, 2026-09-05): CU_MGR runs
@@ -36,7 +37,7 @@ EXECUTIVE_ROLES = ("OWNER", "CEO", "COO")
 
 # Department managers + the Qualified Person, all at manager rank. A manager may
 # create only USER staff, and only in their own department.
-MANAGER_ROLES = ("QA_MGR", "QC_MGR", "PR_MGR", "WH_MGR", "SE_MGR", "CU_MGR", "IR_MGR", "MU_MGR", "QP")
+MANAGER_ROLES = ("QA_MGR", "QC_MGR", "PR_MGR", "WH_MGR", "SE_MGR", "CU_MGR", "IR_MGR", "MU_MGR", "PC_MGR", "QP")
 
 # Department managers whose task access is scoped to their own department (plus
 # tasks they personally own or are assigned): GET /tasks and /reports/weekly

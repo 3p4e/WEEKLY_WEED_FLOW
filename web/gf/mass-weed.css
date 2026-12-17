@@ -1598,7 +1598,10 @@
   border-radius:0;clip-path:polygon(5px 0,100% 0,100% 100%,0 100%,0 5px)}
 :root[data-theme^="mass-weed"] .asst-title{
   font-family:var(--font-display);text-transform:uppercase;letter-spacing:.08em}
-:root[data-theme^="mass-weed"] .assistant-drawer{position:relative}
+/* No `position:relative` here: the drawer is position:fixed (views.css), which
+   already anchors this ::before. Overriding it to relative put the closed
+   drawer into the page flow below the app, so the page grew and opening the
+   assistant scrolled the whole window (found with the Blaze e2e, 17.12.2026). */
 :root[data-theme^="mass-weed"] .assistant-drawer::before{
   content:"";position:absolute;inset:0;background:var(--scanlines);pointer-events:none;opacity:.5}
 

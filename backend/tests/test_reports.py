@@ -4,7 +4,7 @@ import uuid
 from datetime import date, timedelta
 from app.worktime import facility_today
 
-from app.api.weekwindow import fri_thu
+from app.api.weekwindow import report_window
 from app.db import tasks_admin_pool
 from tests.conftest import create_user, login_and_set_password
 
@@ -45,15 +45,15 @@ async def test_weekly_report_summary_counts_postponed_tasks(client, admin_header
 
 async def test_report_overdue_excludes_tasks_due_later_this_same_week(client, admin_headers):
     """A task due LATER in a still-in-progress week is not overdue yet — the
-    cutoff is real 'today', not the week's Thursday end boundary (a report
+    cutoff is real 'today', not the week's end boundary (a report
     viewed mid-week used to wrongly count it as already overdue). Uses a
-    ref_date whose Fri->Thu window ends well after real 'today' so the
+    ref_date whose report window ends well after real 'today' so the
     assertion doesn't depend on which day of the week the suite happens to
     run on; the overdue query itself isn't week-bounded, so a genuinely
     past-due task is unaffected by which ref_date is passed."""
     today = facility_today()
     future_ref = today + timedelta(days=10)
-    _fri, thu = fri_thu(future_ref)
+    _start, thu = report_window(future_ref)
     assert thu > today  # sanity: the window's end must actually be in the future
 
     r = await client.post("/tasks", json={
@@ -98,14 +98,17 @@ async def test_normal_priority_sorts_alongside_medium_not_last(client, admin_hea
     assert titles.index("A normal task") < titles.index("Z low task")
 
 
-async def test_report_mode_window_is_the_friday_thursday_containing_ref_date(client, admin_headers):
-    # 2026-06-24 is a Wednesday -> the containing Fri-Thu window is
-    # 2026-06-19 (Fri) .. 2026-06-25 (Thu).
+async def test_report_mode_window_is_the_saturday_friday_containing_ref_date(client, admin_headers):
+    # R14: 2026-06-24 is a Wednesday -> the containing Sat-Fri window is
+    # 2026-06-20 (Sat) .. 2026-06-26 (Fri).
     r = await client.get("/reports/weekly", params={"ref_date": "2026-06-24"}, headers=admin_headers)
     assert r.status_code == 200, r.text
     period = r.json()["period"]
-    assert period["start"] == "2026-06-19"
-    assert period["end"] == "2026-06-25"
+    assert period["start"] == "2026-06-20"
+    assert period["end"] == "2026-06-26"
+    # the weekend rolls forward into the next Friday's report
+    r = await client.get("/reports/weekly", params={"ref_date": "2026-06-27"}, headers=admin_headers)
+    assert r.json()["period"]["start"] == "2026-06-27"
 
 
 async def test_plan_mode_window_is_shifted_one_week_forward(client, admin_headers):
@@ -113,8 +116,8 @@ async def test_plan_mode_window_is_shifted_one_week_forward(client, admin_header
                           headers=admin_headers)
     assert r.status_code == 200, r.text
     period = r.json()["period"]
-    assert period["start"] == "2026-06-26"
-    assert period["end"] == "2026-07-02"
+    assert period["start"] == "2026-06-27"
+    assert period["end"] == "2026-07-03"
 
 
 async def test_plan_mode_excludes_completed_tasks(client, admin_headers):
@@ -235,16 +238,15 @@ async def test_department_filter_scopes_hours_by_person(client, admin_headers, o
 
 
 async def test_weekly_label_uses_iso_week_most_window_days_fall_in(client, admin_headers):
-    """Regression: the label used fri.isocalendar()[1] — the ISO (Mon->Sun)
-    week Friday itself belongs to. But of the window's 5 business days
-    (Fri + the following Mon-Thu), the 4 weekdays Mon-Thu fall in the NEXT
-    ISO week, not Friday's — so the label was off by one for most of the
-    window it names. 2026-06-19 (Fri) .. 2026-06-25 (Thu): Friday is ISO week
-    25, but Mon 2026-06-22 through Thu 2026-06-25 are ISO week 26."""
+    """The label is the ISO week of the window's Mon–Fri (R14), never the week
+    its leading weekend day belongs to. 2026-06-20 (Sat) .. 2026-06-26 (Fri):
+    the Saturday is ISO week 25, Mon 2026-06-22 through Fri 2026-06-26 are
+    ISO week 26. (The pre-R14 label bug, BC-16, was the same mistake on the
+    Friday of a Fri->Thu window.)"""
     r = await client.get("/reports/weekly", params={"ref_date": "2026-06-24"}, headers=admin_headers)
     assert r.status_code == 200, r.text
     period = r.json()["period"]
-    assert period["start"] == "2026-06-19" and period["end"] == "2026-06-25"  # sanity: same window as above
+    assert period["start"] == "2026-06-20" and period["end"] == "2026-06-26"  # sanity: same window as above
     assert period["label"].startswith("W26 2026"), period["label"]
 
 

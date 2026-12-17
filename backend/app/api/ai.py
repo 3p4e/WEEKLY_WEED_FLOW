@@ -129,6 +129,9 @@ CATALOG = {
     # no new endpoint (the fleet pattern the DocEngine established).
     "workload_balance":  "Suggest workload rebalancing across people/departments from current task load.",
     "next_week_plan":     "Draft next week's plan on demand (the same reasoning weekly_snapshot.py runs on schedule).",
+    # Phase 7 of the workbook consolidation: the register assistant. Bound like
+    # any function; app.api.assist builds its prompt and checks its proposals.
+    "register_assist":    "Propose register changes (add / edit / delete rows) for a person to confirm.",
 }
 
 # ── Role→capability matrix for the AI surface (owner directive 2026-07-19:
@@ -155,6 +158,7 @@ FUNCTION_ROLES: dict[str, tuple[str, ...]] = {
     "weekly_summary":     ELEVATED_ROLES,
     "workload_balance":   ELEVATED_ROLES,
     "next_week_plan":     ELEVATED_ROLES,
+    "register_assist":    ELEVATED_ROLES,
     # personal tier (all authenticated): voice_capture, translate_bilingual,
     # draft_description — deliberately absent.
 }

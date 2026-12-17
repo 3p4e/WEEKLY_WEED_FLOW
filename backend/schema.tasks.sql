@@ -125,7 +125,7 @@ END $$;
 
 CREATE FUNCTION app.is_elevated() RETURNS boolean
     LANGUAGE sql STABLE
-    AS $$ SELECT app.current_role() IN ('ADMIN','OWNER','CEO','COO','QA_MGR','QC_MGR','PR_MGR','WH_MGR','SE_MGR','CU_MGR','IR_MGR','MU_MGR','QP') $$;
+    AS $$ SELECT app.current_role() IN ('ADMIN','OWNER','CEO','COO','QA_MGR','QC_MGR','PR_MGR','WH_MGR','SE_MGR','CU_MGR','IR_MGR','MU_MGR','PC_MGR','QP') $$;
 
 
 SET default_tablespace = '';
@@ -170,6 +170,32 @@ CREATE TABLE public.ai_pins (
 );
 
 ALTER TABLE ONLY public.ai_pins FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: assistant_proposals; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.assistant_proposals (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    department_id uuid NOT NULL,
+    mode text NOT NULL,
+    period_key text NOT NULL,
+    request text NOT NULL,
+    summary text,
+    actions jsonb DEFAULT '[]'::jsonb NOT NULL,
+    dropped jsonb DEFAULT '[]'::jsonb NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    result jsonb,
+    created_by uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    decided_by uuid,
+    decided_at timestamp with time zone,
+    CONSTRAINT assistant_proposals_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'applied'::text, 'discarded'::text, 'undone'::text])))
+);
+
+ALTER TABLE ONLY public.assistant_proposals FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -518,6 +544,32 @@ ALTER TABLE ONLY public.decon_tool_log FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: department_sections; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.department_sections (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    department_id uuid NOT NULL,
+    mode text NOT NULL,
+    section_key text NOT NULL,
+    "position" integer DEFAULT 0 NOT NULL,
+    title text NOT NULL,
+    title_mk text,
+    kind text DEFAULT 'table'::text NOT NULL,
+    definition jsonb DEFAULT '{}'::jsonb NOT NULL,
+    source text DEFAULT 'app'::text NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT department_sections_kind_check CHECK ((kind = ANY (ARRAY['table'::text, 'text'::text, 'auto'::text]))),
+    CONSTRAINT department_sections_mode_check CHECK ((mode = ANY (ARRAY['weekly'::text, 'annual'::text, 'ops'::text, 'plan'::text, 'cplan'::text, 'dplan'::text])))
+);
+
+ALTER TABLE ONLY public.department_sections FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: departments; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -538,6 +590,52 @@ ALTER TABLE ONLY public.departments FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: document_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.document_events (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    document_id uuid NOT NULL,
+    action text NOT NULL,
+    actor_id uuid NOT NULL,
+    actor_name text,
+    reason text,
+    detail jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT document_events_action_check CHECK ((action = ANY (ARRAY['signed'::text, 'reopened'::text])))
+);
+
+ALTER TABLE ONLY public.document_events FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: document_signoffs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.document_signoffs (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    document_id uuid NOT NULL,
+    department_id uuid,
+    step text NOT NULL,
+    role_label text NOT NULL,
+    signer_id uuid NOT NULL,
+    signer_name text NOT NULL,
+    signer_role text NOT NULL,
+    statement text NOT NULL,
+    signed_at timestamp with time zone DEFAULT now() NOT NULL,
+    superseded_at timestamp with time zone,
+    superseded_by uuid,
+    superseded_reason text,
+    CONSTRAINT document_signoffs_step_check CHECK ((step = ANY (ARRAY['prepared'::text, 'reviewed'::text, 'approved'::text]))),
+    CONSTRAINT document_signoffs_superseded_check CHECK (((superseded_at IS NULL) = (superseded_reason IS NULL)))
+);
+
+ALTER TABLE ONLY public.document_signoffs FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: events; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -555,6 +653,52 @@ CREATE TABLE public.events (
 );
 
 ALTER TABLE ONLY public.events FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: exec_decisions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.exec_decisions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    request_key text NOT NULL,
+    request_year integer NOT NULL,
+    department_id uuid,
+    source text NOT NULL,
+    request_text text NOT NULL,
+    decision text NOT NULL,
+    note text,
+    decided_by uuid NOT NULL,
+    decided_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT exec_decisions_decision_check CHECK ((decision = ANY (ARRAY['approved'::text, 'deferred'::text, 'rejected'::text, 'more_info'::text])))
+);
+
+ALTER TABLE ONLY public.exec_decisions FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: exec_directives; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.exec_directives (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    department_id uuid,
+    title text NOT NULL,
+    description text,
+    owner_role text,
+    due_date date,
+    priority text DEFAULT 'medium'::text NOT NULL,
+    status text DEFAULT 'open'::text NOT NULL,
+    created_by uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT exec_directives_priority_check CHECK ((priority = ANY (ARRAY['high'::text, 'medium'::text, 'low'::text]))),
+    CONSTRAINT exec_directives_status_check CHECK ((status = ANY (ARRAY['open'::text, 'in_progress'::text, 'completed'::text])))
+);
+
+ALTER TABLE ONLY public.exec_directives FORCE ROW LEVEL SECURITY;
 
 
 --
@@ -1858,6 +2002,31 @@ ALTER TABLE ONLY public.qc_water_tests FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: register_rows; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.register_rows (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    section_id uuid NOT NULL,
+    department_id uuid NOT NULL,
+    period_key text NOT NULL,
+    row_ref text NOT NULL,
+    "position" integer DEFAULT 0 NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    source text DEFAULT 'app'::text NOT NULL,
+    created_by uuid,
+    updated_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT register_rows_period_check CHECK ((period_key ~ '^[0-9]{4}(-W[0-9]{2})?$'::text)),
+    CONSTRAINT register_rows_source_check CHECK ((source = ANY (ARRAY['app'::text, 'workbook'::text])))
+);
+
+ALTER TABLE ONLY public.register_rows FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: rooms; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2210,6 +2379,34 @@ ALTER TABLE ONLY public.work_sessions FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: workbook_imports; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.workbook_imports (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    format text NOT NULL,
+    dept_code text NOT NULL,
+    department_id uuid,
+    period_key text NOT NULL,
+    status text NOT NULL,
+    generated_at timestamp with time zone,
+    payload jsonb NOT NULL,
+    tasks_created integer DEFAULT 0 NOT NULL,
+    tasks_updated integer DEFAULT 0 NOT NULL,
+    tasks_skipped integer DEFAULT 0 NOT NULL,
+    replaced_count integer DEFAULT 0 NOT NULL,
+    imported_by uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT workbook_imports_format_check CHECK ((format = ANY (ARRAY['pp-weekly-dept/2'::text, 'pp-dept-annual/1'::text]))),
+    CONSTRAINT workbook_imports_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'submitted'::text])))
+);
+
+ALTER TABLE ONLY public.workbook_imports FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: ai_agent_bindings ai_agent_bindings_org_id_function_key_scope_scope_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2231,6 +2428,14 @@ ALTER TABLE ONLY public.ai_agent_bindings
 
 ALTER TABLE ONLY public.ai_pins
     ADD CONSTRAINT ai_pins_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: assistant_proposals assistant_proposals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.assistant_proposals
+    ADD CONSTRAINT assistant_proposals_pkey PRIMARY KEY (id);
 
 
 --
@@ -2394,6 +2599,22 @@ ALTER TABLE ONLY public.decon_tool_log
 
 
 --
+-- Name: department_sections department_sections_org_dept_mode_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.department_sections
+    ADD CONSTRAINT department_sections_org_dept_mode_key UNIQUE (org_id, department_id, mode, section_key);
+
+
+--
+-- Name: department_sections department_sections_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.department_sections
+    ADD CONSTRAINT department_sections_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: departments departments_org_id_code_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2410,11 +2631,51 @@ ALTER TABLE ONLY public.departments
 
 
 --
+-- Name: document_events document_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.document_events
+    ADD CONSTRAINT document_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: document_signoffs document_signoffs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.document_signoffs
+    ADD CONSTRAINT document_signoffs_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: events events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.events
     ADD CONSTRAINT events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: exec_decisions exec_decisions_org_request_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exec_decisions
+    ADD CONSTRAINT exec_decisions_org_request_key UNIQUE (org_id, request_key);
+
+
+--
+-- Name: exec_decisions exec_decisions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exec_decisions
+    ADD CONSTRAINT exec_decisions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: exec_directives exec_directives_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exec_directives
+    ADD CONSTRAINT exec_directives_pkey PRIMARY KEY (id);
 
 
 --
@@ -2962,6 +3223,22 @@ ALTER TABLE ONLY public.qc_water_tests
 
 
 --
+-- Name: register_rows register_rows_org_section_period_ref_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.register_rows
+    ADD CONSTRAINT register_rows_org_section_period_ref_key UNIQUE (org_id, section_id, period_key, row_ref);
+
+
+--
+-- Name: register_rows register_rows_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.register_rows
+    ADD CONSTRAINT register_rows_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: rooms rooms_org_id_code_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3106,10 +3383,33 @@ ALTER TABLE ONLY public.work_sessions
 
 
 --
+-- Name: workbook_imports workbook_imports_org_format_dept_period_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workbook_imports
+    ADD CONSTRAINT workbook_imports_org_format_dept_period_key UNIQUE (org_id, format, dept_code, period_key);
+
+
+--
+-- Name: workbook_imports workbook_imports_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workbook_imports
+    ADD CONSTRAINT workbook_imports_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: ai_agent_bindings_org_scope_uniq; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX ai_agent_bindings_org_scope_uniq ON public.ai_agent_bindings USING btree (org_id, function_key) WHERE (scope = 'org'::text);
+
+
+--
+-- Name: assistant_proposals_department_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX assistant_proposals_department_id_idx ON public.assistant_proposals USING btree (department_id, period_key);
 
 
 --
@@ -3260,6 +3560,41 @@ CREATE INDEX decon_tool_log_org_room_idx ON public.decon_tool_log USING btree (o
 
 
 --
+-- Name: department_sections_department_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX department_sections_department_id_idx ON public.department_sections USING btree (department_id);
+
+
+--
+-- Name: document_events_document_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX document_events_document_id_idx ON public.document_events USING btree (document_id, created_at);
+
+
+--
+-- Name: document_signoffs_active_step_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX document_signoffs_active_step_key ON public.document_signoffs USING btree (document_id, step) WHERE (superseded_at IS NULL);
+
+
+--
+-- Name: document_signoffs_department_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX document_signoffs_department_id_idx ON public.document_signoffs USING btree (department_id);
+
+
+--
+-- Name: document_signoffs_document_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX document_signoffs_document_id_idx ON public.document_signoffs USING btree (document_id);
+
+
+--
 -- Name: events_org_created_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3271,6 +3606,20 @@ CREATE INDEX events_org_created_idx ON public.events USING btree (org_id, create
 --
 
 CREATE INDEX events_org_dept_created_idx ON public.events USING btree (org_id, department_id, created_at DESC);
+
+
+--
+-- Name: exec_decisions_department_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX exec_decisions_department_id_idx ON public.exec_decisions USING btree (department_id);
+
+
+--
+-- Name: exec_directives_department_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX exec_directives_department_id_idx ON public.exec_directives USING btree (department_id);
 
 
 --
@@ -3743,6 +4092,27 @@ CREATE INDEX qc_water_tests_loc_idx ON public.qc_water_tests USING btree (org_id
 
 
 --
+-- Name: register_rows_department_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX register_rows_department_id_idx ON public.register_rows USING btree (department_id);
+
+
+--
+-- Name: register_rows_org_dept_period_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX register_rows_org_dept_period_idx ON public.register_rows USING btree (org_id, department_id, period_key);
+
+
+--
+-- Name: register_rows_section_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX register_rows_section_id_idx ON public.register_rows USING btree (section_id);
+
+
+--
 -- Name: rooms_department_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3918,6 +4288,20 @@ CREATE INDEX work_sessions_task_idx ON public.work_sessions USING btree (task_id
 
 
 --
+-- Name: workbook_imports_department_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX workbook_imports_department_id_idx ON public.workbook_imports USING btree (department_id);
+
+
+--
+-- Name: workbook_imports_org_period_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX workbook_imports_org_period_idx ON public.workbook_imports USING btree (org_id, period_key);
+
+
+--
 -- Name: ai_agent_bindings audit_ai_agent_bindings; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -3929,6 +4313,13 @@ CREATE TRIGGER audit_ai_agent_bindings AFTER INSERT OR DELETE OR UPDATE ON publi
 --
 
 CREATE TRIGGER audit_ai_pins AFTER INSERT OR DELETE OR UPDATE ON public.ai_pins FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
+
+
+--
+-- Name: assistant_proposals audit_assistant_proposals; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_assistant_proposals AFTER INSERT OR DELETE OR UPDATE ON public.assistant_proposals FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
 
 
 --
@@ -4023,10 +4414,45 @@ CREATE TRIGGER audit_decon_tool_log AFTER INSERT OR DELETE OR UPDATE ON public.d
 
 
 --
+-- Name: department_sections audit_department_sections; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_department_sections AFTER INSERT OR DELETE OR UPDATE ON public.department_sections FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
+
+
+--
 -- Name: departments audit_departments; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER audit_departments AFTER INSERT OR DELETE OR UPDATE ON public.departments FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
+
+
+--
+-- Name: document_events audit_document_events; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_document_events AFTER INSERT OR DELETE OR UPDATE ON public.document_events FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
+
+
+--
+-- Name: document_signoffs audit_document_signoffs; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_document_signoffs AFTER INSERT OR DELETE OR UPDATE ON public.document_signoffs FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
+
+
+--
+-- Name: exec_decisions audit_exec_decisions; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_exec_decisions AFTER INSERT OR DELETE OR UPDATE ON public.exec_decisions FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
+
+
+--
+-- Name: exec_directives audit_exec_directives; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_exec_directives AFTER INSERT OR DELETE OR UPDATE ON public.exec_directives FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
 
 
 --
@@ -4310,6 +4736,13 @@ CREATE TRIGGER audit_qc_water_tests AFTER INSERT OR DELETE OR UPDATE ON public.q
 
 
 --
+-- Name: register_rows audit_register_rows; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_register_rows AFTER INSERT OR DELETE OR UPDATE ON public.register_rows FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
+
+
+--
 -- Name: rooms audit_rooms; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -4408,6 +4841,13 @@ CREATE TRIGGER audit_work_sessions AFTER INSERT OR DELETE OR UPDATE ON public.wo
 
 
 --
+-- Name: workbook_imports audit_workbook_imports; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_workbook_imports AFTER INSERT OR DELETE OR UPDATE ON public.workbook_imports FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
+
+
+--
 -- Name: ai_pins ai_pins_task_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4421,6 +4861,14 @@ ALTER TABLE ONLY public.ai_pins
 
 ALTER TABLE ONLY public.ai_pins
     ADD CONSTRAINT ai_pins_week_id_fkey FOREIGN KEY (week_id) REFERENCES public.calendar_weeks(id) ON DELETE CASCADE;
+
+
+--
+-- Name: assistant_proposals assistant_proposals_department_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.assistant_proposals
+    ADD CONSTRAINT assistant_proposals_department_id_fkey FOREIGN KEY (department_id) REFERENCES public.departments(id) ON DELETE RESTRICT;
 
 
 --
@@ -4568,11 +5016,59 @@ ALTER TABLE ONLY public.decon_tool_log
 
 
 --
+-- Name: department_sections department_sections_department_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.department_sections
+    ADD CONSTRAINT department_sections_department_id_fkey FOREIGN KEY (department_id) REFERENCES public.departments(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: departments departments_parent_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.departments
     ADD CONSTRAINT departments_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES public.departments(id) ON DELETE SET NULL;
+
+
+--
+-- Name: document_events document_events_document_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.document_events
+    ADD CONSTRAINT document_events_document_id_fkey FOREIGN KEY (document_id) REFERENCES public.weekly_documents(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: document_signoffs document_signoffs_department_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.document_signoffs
+    ADD CONSTRAINT document_signoffs_department_id_fkey FOREIGN KEY (department_id) REFERENCES public.departments(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: document_signoffs document_signoffs_document_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.document_signoffs
+    ADD CONSTRAINT document_signoffs_document_id_fkey FOREIGN KEY (document_id) REFERENCES public.weekly_documents(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: exec_decisions exec_decisions_department_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exec_decisions
+    ADD CONSTRAINT exec_decisions_department_id_fkey FOREIGN KEY (department_id) REFERENCES public.departments(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: exec_directives exec_directives_department_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exec_directives
+    ADD CONSTRAINT exec_directives_department_id_fkey FOREIGN KEY (department_id) REFERENCES public.departments(id) ON DELETE RESTRICT;
 
 
 --
@@ -5120,6 +5616,22 @@ ALTER TABLE ONLY public.qc_spec_parameters
 
 
 --
+-- Name: register_rows register_rows_department_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.register_rows
+    ADD CONSTRAINT register_rows_department_id_fkey FOREIGN KEY (department_id) REFERENCES public.departments(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: register_rows register_rows_section_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.register_rows
+    ADD CONSTRAINT register_rows_section_id_fkey FOREIGN KEY (section_id) REFERENCES public.department_sections(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: rooms rooms_department_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5288,6 +5800,14 @@ ALTER TABLE ONLY public.work_sessions
 
 
 --
+-- Name: workbook_imports workbook_imports_department_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workbook_imports
+    ADD CONSTRAINT workbook_imports_department_id_fkey FOREIGN KEY (department_id) REFERENCES public.departments(id) ON DELETE SET NULL;
+
+
+--
 -- Name: ai_agent_bindings; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5298,6 +5818,12 @@ ALTER TABLE public.ai_agent_bindings ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.ai_pins ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: assistant_proposals; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.assistant_proposals ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: audit_log audit_insert; Type: POLICY; Schema: public; Owner: -
@@ -5398,10 +5924,28 @@ ALTER TABLE public.decon_swabs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.decon_tool_log ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: department_sections; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.department_sections ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: departments; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
 ALTER TABLE public.departments ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: document_events; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.document_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: document_signoffs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.document_signoffs ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: events; Type: ROW SECURITY; Schema: public; Owner: -
@@ -5422,6 +5966,18 @@ CREATE POLICY events_insert ON public.events FOR INSERT WITH CHECK ((org_id = ap
 
 CREATE POLICY events_read ON public.events FOR SELECT USING ((org_id = app.current_org_id()));
 
+
+--
+-- Name: exec_decisions; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.exec_decisions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: exec_directives; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.exec_directives ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: facility_rooms; Type: ROW SECURITY; Schema: public; Owner: -
@@ -5498,6 +6054,13 @@ CREATE POLICY org_isolation ON public.ai_agent_bindings USING ((org_id = app.cur
 --
 
 CREATE POLICY org_isolation ON public.ai_pins USING (((org_id = app.current_org_id()) AND ((subject_user_id IS NULL) OR (subject_user_id = app.current_user_id()) OR app.is_elevated()))) WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
+-- Name: assistant_proposals org_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation ON public.assistant_proposals USING ((org_id = app.current_org_id())) WITH CHECK ((org_id = app.current_org_id()));
 
 
 --
@@ -5592,10 +6155,31 @@ CREATE POLICY org_isolation ON public.decon_tool_log USING ((org_id = app.curren
 
 
 --
+-- Name: department_sections org_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation ON public.department_sections USING ((org_id = app.current_org_id())) WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
 -- Name: departments org_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY org_isolation ON public.departments USING ((org_id = app.current_org_id())) WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
+-- Name: exec_decisions org_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation ON public.exec_decisions USING ((org_id = app.current_org_id())) WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
+-- Name: exec_directives org_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation ON public.exec_directives USING ((org_id = app.current_org_id())) WITH CHECK ((org_id = app.current_org_id()));
 
 
 --
@@ -5858,6 +6442,13 @@ CREATE POLICY org_isolation ON public.qc_water_tests USING ((org_id = app.curren
 
 
 --
+-- Name: register_rows org_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation ON public.register_rows USING ((org_id = app.current_org_id())) WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
 -- Name: rooms org_isolation; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -5935,6 +6526,27 @@ CREATE POLICY org_isolation ON public.work_sessions USING ((org_id = app.current
 
 
 --
+-- Name: workbook_imports org_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation ON public.workbook_imports USING ((org_id = app.current_org_id())) WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
+-- Name: document_events org_isolation_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation_insert ON public.document_events FOR INSERT WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
+-- Name: document_signoffs org_isolation_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation_insert ON public.document_signoffs FOR INSERT WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
 -- Name: qc_chain_of_custody org_isolation_insert; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -5953,6 +6565,20 @@ CREATE POLICY org_isolation_insert ON public.qc_oos_register FOR INSERT WITH CHE
 --
 
 CREATE POLICY org_isolation_insert ON public.qc_signatures FOR INSERT WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
+-- Name: document_events org_isolation_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation_select ON public.document_events FOR SELECT USING ((org_id = app.current_org_id()));
+
+
+--
+-- Name: document_signoffs org_isolation_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation_select ON public.document_signoffs FOR SELECT USING ((org_id = app.current_org_id()));
 
 
 --
@@ -6188,6 +6814,12 @@ ALTER TABLE public.qc_stability_studies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.qc_water_tests ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: register_rows; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.register_rows ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: rooms; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -6316,6 +6948,12 @@ ALTER TABLE public.weekly_documents ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.work_sessions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: workbook_imports; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.workbook_imports ENABLE ROW LEVEL SECURITY;
 
 --
 -- PostgreSQL database dump complete

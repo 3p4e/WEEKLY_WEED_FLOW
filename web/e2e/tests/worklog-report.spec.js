@@ -9,14 +9,14 @@ test.beforeAll(() => {
   creds = seedOrg();
 });
 
-/** Saturday of the Fri→Thu report window containing today, as YYYY-MM-DD
+/** Saturday that opens the R14 Sat→Fri report window containing today, as YYYY-MM-DD
  *  (local time — the backend classifies session timestamps as facility
  *  wall-clock, and /reports/weekly windows on the server's date.today()). */
 function windowSaturday() {
   const now = new Date();
-  const daysSinceFri = (now.getDay() - 5 + 7) % 7; // JS: Sun=0 … Sat=6
+  const daysSinceSat = (now.getDay() - 6 + 7) % 7; // JS: Sun=0 … Sat=6
   const sat = new Date(now);
-  sat.setDate(now.getDate() - daysSinceFri + 1);
+  sat.setDate(now.getDate() - daysSinceSat);
   const p = (n) => String(n).padStart(2, '0');
   return `${sat.getFullYear()}-${p(sat.getMonth() + 1)}-${p(sat.getDate())}`;
 }

@@ -6,7 +6,7 @@
 window.GF = window.GF || {};
 
 GF.ALWAYS_FULL_ACCESS_ROLES = new Set(['ADMIN', 'OWNER', 'CEO', 'COO']);
-GF.ELEVATED_MODULE_ROLES = ['ADMIN','OWNER','CEO','COO','QA_MGR','QC_MGR','PR_MGR','WH_MGR','SE_MGR','CU_MGR','IR_MGR','MU_MGR','QP'];
+GF.ELEVATED_MODULE_ROLES = ['ADMIN','OWNER','CEO','COO','QA_MGR','QC_MGR','PR_MGR','WH_MGR','SE_MGR','CU_MGR','IR_MGR','MU_MGR','PC_MGR','QP'];
 
 // i18n helper alias — AL is declared in data.js (already loaded).
 const _AL = typeof AL === 'function' ? AL : (en) => en;
@@ -27,7 +27,7 @@ GF.MODULES = [
     // 2026-09-27, R2-FE-01). The view's own guard (role !== 'USER') still
     // keeps it off the operator rail.
     keys: ['depthome','mywork','board','timeline','calendar','myday','team',
-           'coord','approvals','dash','report','inbox','search','import','intake'],
+           'coord','approvals','dash','report','registers','signoffs','inbox','search','import','intake'],
   },
   {
     id: 'qc', icon: 'flask',
@@ -76,7 +76,7 @@ GF.MODULES = [
     desc:  () => _AL('Reports, workload, executive overview', 'Извештаи, оптовареност, извршен преглед'),
     roles: GF.ELEVATED_MODULE_ROLES.slice(),
     defaultView: () => 'analytics',
-    keys: ['analytics', 'execreport', 'workload', 'exec'],
+    keys: ['analytics', 'execreport', 'decisions', 'workload', 'exec'],
   },
 ];
 
@@ -92,7 +92,7 @@ GF.VIEW_LABEL_KEY = {
   depthome:'dept_home', mywork:'my_week', board:'board', timeline:'timeline',
   calendar:'calendar', myday:'my_day', team:'team', coord:'coordination',
   dash:'dashboard', report:'report', inbox:'inbox', search:'search',
-  import:'import', intake:'intake',
+  import:'import', intake:'intake', registers:'registers', signoffs:'signoffs', decisions:'decisions',
   qccoa:'coa', qcregister:'register', qcsample:'qc_sample', qclab:'qc_lab',
   qcspec:'qc_spec', qcpotency:'potency', qcleaves:'qc_leaves',
   qccustody:'custody', qcecoa:'ecoa', qcoos:'oos', qcgenealogy:'genealogy',

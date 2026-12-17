@@ -3,6 +3,25 @@
 **Starting a new session? Read `docs/HANDOFF.md` next** — open PRs, what is
 running in production, and the decisions still waiting on the owner.
 
+## Delegating to NVIDIA NIM models (binding, adopted 17.12.2026)
+
+The owner's delegation ruling from CoA_TRACK (approved 12.12.2026) applies to
+work in this repository too: **bulk and first-draft work goes to NVIDIA NIM
+models by default** so the lead agent keeps its tokens for decisions and review.
+Rules, models and limits: **`docs/agents/NVIDIA_DELEGATION.md`**. Tool:
+
+    python3 ops/agent/nim.py [--model ID] [--max-tokens N] [--timeout S] "prompt"   # or prompt on stdin
+
+- Delegate: test fixtures and example data, MK↔EN translation drafts, summaries
+  of long files, repetitive edits, coding drafts, and a second-opinion review of
+  every substantial diff.
+- Keep: architecture, GMP/QC wording and decisions, security, anything that
+  signs, submits or releases, the final review, commits and merges.
+- The key is `NVIDIA_API` in the environment — never print, log or commit it.
+  Never send credentials in a prompt.
+- Delegated output is untrusted: read it, test it, fix it, then use it. Say in
+  the PR which parts were drafted or reviewed by which model and what was checked.
+
 ## GitHub access in this remote environment (learned 2026-08-07)
 
 GitHub is mediated by the agent proxy + the **Claude GitHub App**, which has

@@ -14,16 +14,20 @@ import weekly_snapshot as w  # noqa: E402
 
 
 def test_compute_windows_from_a_thursday():
-    # Thursday 2026-07-02 -> report Fri 06-26..Thu 07-02, plan Fri 07-03..Thu 07-09.
+    # The scheduler fires Thursday 2026-07-02 14:00, the day before the R14
+    # Friday 14:00 submission -> report Sat 06-27..Fri 07-03, plan Sat 07-04..Fri 07-10.
     report, plan = w.compute_windows(date(2026, 7, 2))
-    assert report == (date(2026, 6, 26), date(2026, 7, 2))
-    assert plan == (date(2026, 7, 3), date(2026, 7, 9))
+    assert report == (date(2026, 6, 27), date(2026, 7, 3))
+    assert plan == (date(2026, 7, 4), date(2026, 7, 10))
 
 
 def test_compute_windows_midweek_snaps_to_containing_week():
-    # A Tuesday still belongs to the Fri->Thu window that contains it.
+    # A Tuesday belongs to the Sat->Fri window that contains it ...
     report, _ = w.compute_windows(date(2026, 6, 30))  # Tuesday
-    assert report == (date(2026, 6, 26), date(2026, 7, 2))
+    assert report == (date(2026, 6, 27), date(2026, 7, 3))
+    # ... and a Saturday opens the NEXT window (the weekend rolls forward, R14).
+    report, _ = w.compute_windows(date(2026, 7, 4))
+    assert report == (date(2026, 7, 4), date(2026, 7, 10))
 
 
 def test_carry_over_weeks():
@@ -83,11 +87,12 @@ def test_iso_week_label_matches_the_reports_endpoint_convention():
     the in-app report's period label by one, every week. This derived it from
     the Friday and did exactly that (review 2026-09-27, BC-16)."""
     from app.api.weekwindow import window_iso_week
-    lbl = w.iso_week_label(date(2026, 6, 26), date(2026, 7, 2))
-    assert lbl.startswith("W27 2026"), lbl   # Mon 2026-06-29 is ISO W27; the Friday alone is W26
-    assert window_iso_week(date(2026, 6, 26)) == (2026, 27)
-    # a Dec/Jan window takes the Monday's ISO year: W1 2027, never "W53 2027"
-    assert w.iso_week_label(date(2027, 1, 1), date(2027, 1, 7)).startswith("W1 2027")
+    lbl = w.iso_week_label(date(2026, 6, 27), date(2026, 7, 3))
+    assert lbl.startswith("W27 2026"), lbl   # Mon 06-29..Fri 07-03 is ISO W27; the Saturday alone is W26
+    assert window_iso_week(date(2026, 6, 27)) == (2026, 27)
+    assert window_iso_week(date(2026, 6, 26)) == (2026, 27)   # a legacy Fri->Thu window keeps its label
+    # a Dec/Jan window takes its Friday's ISO year: W1 2027, never "W53 2027"
+    assert w.iso_week_label(date(2027, 1, 2), date(2027, 1, 8)).startswith("W1 2027")
 
 
 async def test_gather_uses_the_shared_activity_predicate(client, admin_headers, org):

@@ -43,16 +43,16 @@ GF.WWF.meId = 'me';
 // GrowFlow role keys <-> backend role enum. GF key = lowercased backend code
 // (USER keeps the historical 'operator' key — GF.PERMS/curRole default to it).
 const ROLE_OUT = { admin:'ADMIN', owner:'OWNER', ceo:'CEO', coo:'COO', qa_mgr:'QA_MGR', qc_mgr:'QC_MGR',
-  pr_mgr:'PR_MGR', wh_mgr:'WH_MGR', se_mgr:'SE_MGR', cu_mgr:'CU_MGR', ir_mgr:'IR_MGR', mu_mgr:'MU_MGR', qp:'QP', operator:'USER' };
+  pr_mgr:'PR_MGR', wh_mgr:'WH_MGR', se_mgr:'SE_MGR', cu_mgr:'CU_MGR', ir_mgr:'IR_MGR', mu_mgr:'MU_MGR', pc_mgr:'PC_MGR', qp:'QP', operator:'USER' };
 const ROLE_IN  = { ADMIN:'admin', OWNER:'owner', CEO:'ceo', COO:'coo', QA_MGR:'qa_mgr', QC_MGR:'qc_mgr',
-  PR_MGR:'pr_mgr', WH_MGR:'wh_mgr', SE_MGR:'se_mgr', CU_MGR:'cu_mgr', IR_MGR:'ir_mgr', MU_MGR:'mu_mgr', QP:'qp', USER:'operator' };
+  PR_MGR:'pr_mgr', WH_MGR:'wh_mgr', SE_MGR:'se_mgr', CU_MGR:'cu_mgr', IR_MGR:'ir_mgr', MU_MGR:'mu_mgr', PC_MGR:'pc_mgr', QP:'qp', USER:'operator' };
 // Backend roles that are "elevated" (must mirror app/roles.py ELEVATED_ROLES /
 // the DB app.is_elevated()). Everything but USER.
-const ELEVATED_ROLES = ['ADMIN','OWNER','CEO','COO','QA_MGR','QC_MGR','PR_MGR','WH_MGR','SE_MGR','CU_MGR','IR_MGR','MU_MGR','QP'];
+const ELEVATED_ROLES = ['ADMIN','OWNER','CEO','COO','QA_MGR','QC_MGR','PR_MGR','WH_MGR','SE_MGR','CU_MGR','IR_MGR','MU_MGR','PC_MGR','QP'];
 // Roles with no department affiliation — default the dept picker to "None" for these.
 const NO_DEPT_ROLES = new Set(['owner', 'ceo', 'coo', 'qp']);
 // The department-manager roles (create only USER staff in their own dept).
-const MANAGER_ROLES = ['QA_MGR','QC_MGR','PR_MGR','WH_MGR','SE_MGR','CU_MGR','IR_MGR','MU_MGR','QP'];
+const MANAGER_ROLES = ['QA_MGR','QC_MGR','PR_MGR','WH_MGR','SE_MGR','CU_MGR','IR_MGR','MU_MGR','PC_MGR','QP'];
 GF.WWF.colorFor = (id) => {
   const c = (GF.AVATAR_COLORS && GF.AVATAR_COLORS.length) ? GF.AVATAR_COLORS
     : ['#2FD9D9','#15A86B','#E0A73E','#7A5BE0','#E5484D','#0EA5A5','#D6336C','#2BE8A0'];
@@ -962,7 +962,7 @@ GF.WWF.canProvision = () => {
 // (not QP — org-wide batch certification) are scoped to their own department.
 // This drives UI affordances only (sidebar, locked dept picker) — the API
 // enforces the actual visibility on GET /tasks and /reports/weekly.
-const DEPT_SCOPED_ROLES = new Set(['QA_MGR', 'QC_MGR', 'PR_MGR', 'WH_MGR', 'SE_MGR', 'CU_MGR', 'IR_MGR', 'MU_MGR']);
+const DEPT_SCOPED_ROLES = new Set(['QA_MGR', 'QC_MGR', 'PR_MGR', 'WH_MGR', 'SE_MGR', 'CU_MGR', 'IR_MGR', 'MU_MGR', 'PC_MGR']);
 GF.WWF.deptScope = () => {
   const u = GF.API.user || {};
   return (DEPT_SCOPED_ROLES.has(u.role) && u.department_id) ? u.department_id : null;

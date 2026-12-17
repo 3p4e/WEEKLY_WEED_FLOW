@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════════════
-   Weekly Report + Plan — Fri→Thu rolling window with 7-day activity
+   Weekly Report + Plan — Sat→Fri (R14) rolling window with 7-day activity
    time band and AI-generated insights. All data from real timestamps.
 
    Split out of integrate.js (first decomposition cut). Loads after
@@ -148,7 +148,7 @@ GF.WWF.switchReportMode = (mode) => {
 };
 
 // Pick any week directly (not just ±1 from here): the backend snaps the chosen
-// date to its Fri→Thu window, so a report/plan can be compiled or drafted for
+// date to its Sat→Fri (R14) window, so a report/plan can be compiled or drafted for
 // any past or future week ahead of the scheduled submission day.
 GF.WWF.jumpReportWeek = (dateStr) => {
   if (!dateStr) return;
@@ -181,7 +181,7 @@ GF.WWF.shiftReportWeek = (delta) => {
     ref.setDate(ref.getDate() + delta * 7);
     // localDateStr (local getters) not toISOString (UTC): a positive-offset
     // facility would otherwise shift the ref date back a day and select the
-    // wrong Fri→Thu window in _fri_thu().
+    // wrong Sat→Fri window in report_window().
     st.refDate = GF.localDateStr(ref);
   }
   GF.WWF.loadReport();

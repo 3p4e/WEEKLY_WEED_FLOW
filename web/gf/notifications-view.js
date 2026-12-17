@@ -148,6 +148,23 @@ window.GF = window.GF || {}; GF.WWF = GF.WWF || {};
       }
       case 'report_locked':  return AL(`${a} locked the weekly ${p.kind} (${p.week_start})`,
                                        `${a} го заклучи неделниот ${p.kind === 'plan' ? 'план' : 'извештај'} (${p.week_start})`);
+      case 'report_signed': {
+        // three-step sign-off (Phase 4): the next line is yours to sign
+        const stepEn = { prepared: 'prepared', reviewed: 'reviewed', approved: 'approved' };
+        const stepMk = { prepared: 'подготвен', reviewed: 'прегледан', approved: 'одобрен' };
+        const nextEn = { reviewed: 'review', approved: 'approval' };
+        const nextMk = { reviewed: 'преглед', approved: 'одобрување' };
+        return AL(`${a} signed the ${p.department || ''} weekly report as ${stepEn[p.step] || p.step} (${p.week_start}) — it waits for your ${nextEn[p.next] || p.next}`,
+                  `${a} го потпиша неделниот извештај на ${p.department || ''} како ${stepMk[p.step] || p.step} (${p.week_start}) — чека на ваш ${nextMk[p.next] || p.next}`);
+      }
+      case 'exec_decision': {
+        const L = { approved: ['approved', 'одобри'], deferred: ['deferred', 'одложи'], rejected: ['rejected', 'одби'],
+                    more_info: ['asked for more information on', 'побара повеќе податоци за'] }[p.decision] || [p.decision, p.decision];
+        return AL(`${a} ${L[0]} the request “${p.text || ''}” — see the plan's management directions`,
+                  `${a} ${L[1]} барањето „${p.text || ''}“ — видете ги насоките од управата во планот`);
+      }
+      case 'exec_directive': return AL(`${a} gave a directive: ${p.title || ''} — see the plan's management directions`,
+                                       `${a} даде насока: ${p.title || ''} — видете ги насоките од управата во планот`);
       case 'created':        return AL(`${a} created: ${t}`, `${a} креираше: ${t}`);
       case 'unassigned':     return AL(`${a} unassigned you from: ${t}`, `${a} ве отстрани од: ${t}`);
       case 'due_soon':       return AL(`Due today: ${t}`, `Рок денес: ${t}`);
@@ -252,6 +269,8 @@ window.GF = window.GF || {}; GF.WWF = GF.WWF || {};
     unassigned: { en: 'Unassigned', mk: 'Отстранети' }, commented: { en: 'Comments', mk: 'Коментари' },
     status_changed: { en: 'Status changes', mk: 'Промени на статус' },
     report_locked: { en: 'Reports locked', mk: 'Заклучени извештаи' },
+    report_signed: { en: 'Reports to sign', mk: 'Извештаи за потпишување' },
+    exec_decision: { en: 'Decisions', mk: 'Одлуки' }, exec_directive: { en: 'Directives', mk: 'Насоки' },
     ack: { en: 'Acknowledged', mk: 'Потврдени' }, due_soon: { en: 'Due soon', mk: 'Наскоро рок' },
     overdue: { en: 'Overdue', mk: 'Задоцнети' },
     batch_added: { en: 'Batches added', mk: 'Додадени серии' },
@@ -310,6 +329,7 @@ window.GF = window.GF || {}; GF.WWF = GF.WWF || {};
   // The acknowledgement verb is `ack` (collab.py), not 'acknowledged' — the
   // green dot never lit for one (review 2026-09-27, INV-04).
   const dotKind = (e) => e.verb === 'report_locked' || e.verb === 'ack' ? 'ok'
+    : e.verb === 'report_signed' ? 'warn'
     : e.verb === 'overdue' || e.verb === 'due_soon' ? 'warn'
     : e.verb === 'status_changed' ? ((e.params || {}).new === 'completed' ? 'ok' : 'warn') : '';
 

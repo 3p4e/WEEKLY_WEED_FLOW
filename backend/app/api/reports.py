@@ -1,12 +1,12 @@
-"""Weekly report + plan — Fri→Thu rolling window with activity time band.
+"""Weekly report + plan — Sat→Fri (R14) rolling window with activity time band.
 
 Report mode: tasks that had activity (created, updated, completed, or received
-progress notes / work sessions) during the Fri→Thu window. Includes:
+progress notes / work sessions) during the Sat→Fri (R14) window. Includes:
   • a 7-day time band bucketed by hour from real task_progress AND
     work_session timestamps — no fabrication;
   • per-person hours split into regular / overtime / night / weekend from
     work_sessions (see app/worktime.py for the rules) — this is what makes
-    the Thursday report actually evidence off-hours commitment;
+    the Friday report actually evidence off-hours commitment;
   • overdue tasks (due_date passed, not completed);
   • a task_type breakdown.
 
@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.tasks import _scope_clause
 from app.api.weekwindow import TASK_COLS as _COLS
-from app.api.weekwindow import (activity_window_sql, fri_thu as _fri_thu, task_row as _task_row,
+from app.api.weekwindow import (activity_window_sql, report_window as _report_window, task_row as _task_row,
                                 week_label)
 from app.db import rls
 from app.deps import dept_scope, require_password_set, uuid_or_422
@@ -64,11 +64,11 @@ async def weekly_report(
             raise HTTPException(status_code=422, detail="ref_date must be ISO format YYYY-MM-DD")
     else:
         ref = facility_today()
-    fri, thu = _fri_thu(ref)
+    wstart, wend = _report_window(ref)
 
     if mode == "plan":
-        fri = fri + timedelta(days=7)
-        thu = thu + timedelta(days=7)
+        wstart = wstart + timedelta(days=7)
+        wend = wend + timedelta(days=7)
 
     # A dept-scoped manager's report/plan covers ONLY their department — the
     # existing department_id filter is forced to theirs regardless of what the
@@ -89,12 +89,12 @@ async def weekly_report(
         if mode == "report":
             # $3 = TZ.key (e.g. "Europe/Skopje"): every timestamptz column is
             # converted to facility-local wall-clock time BEFORE comparing
-            # against the plain fri/thu dates below — otherwise Postgres
+            # against the plain wstart/wend dates below — otherwise Postgres
             # resolves the date casts in the session's (UTC) TimeZone GUC,
             # miscounting events within ~1-3 hours of local midnight into the
             # wrong day/week. completed_date is already a plain `date` column
             # (no timezone involved), so it's compared as-is.
-            args: list = [fri, thu, TZ.key]
+            args: list = [wstart, wend, TZ.key]
             # A dept-scoped manager's report must include the SAME task family
             # their board shows (own dept + personally owned/assigned + either
             # side of a cross-department delegation) — plain department_id
@@ -133,7 +133,7 @@ async def weekly_report(
             # session's (UTC) TimeZone GUC and miscount events within ~1-3h of
             # local midnight into the wrong day/week, so the report's task list
             # and its own hours/time-band would disagree near week boundaries.
-            band_args: list = [fri, thu, TZ.key]
+            band_args: list = [wstart, wend, TZ.key]
             who = ""
             if not elevated:
                 band_args.append(user["id"]); who = f" AND user_id = ${len(band_args)}"
@@ -175,10 +175,10 @@ async def weekly_report(
 
             # A task due later THIS SAME week isn't overdue yet — clamp the
             # cutoff to real "today" when the report covers a week still in
-            # progress (thu+1 is in the future), matching the per-op overdue
+            # progress (wend+1 is in the future), matching the per-op overdue
             # semantics used elsewhere in this file (due_date < today).
-            # Viewing a past week's report is unaffected (thu+1 <= today there).
-            over_args: list = [min(facility_today(), thu + timedelta(days=1))]
+            # Viewing a past week's report is unaffected (wend+1 <= today there).
+            over_args: list = [min(facility_today(), wend + timedelta(days=1))]
             if scope:
                 over_clause = _scope_clause(user, over_args)
             elif department_id:
@@ -197,7 +197,7 @@ async def weekly_report(
 
             buckets: dict[str, list[int]] = {}
             for d in range(7):
-                day = fri + timedelta(days=d)
+                day = wstart + timedelta(days=d)
                 buckets[day.isoformat()] = [0] * 24
             for ev in events:
                 ts = ev["at"]
@@ -210,7 +210,7 @@ async def weekly_report(
 
             time_band = []
             for d in range(7):
-                day = fri + timedelta(days=d)
+                day = wstart + timedelta(days=d)
                 time_band.append({
                     "date": day.isoformat(),
                     "dow": day.weekday(),
@@ -267,14 +267,14 @@ async def weekly_report(
         if t["status"] == "completed":
             dept_map[dn]["completed"] += 1
 
-    # The window's label is weekwindow.week_label — named after the Monday it
-    # contains, not its leading Friday — shared with the compiled document
+    # The window's label is weekwindow.week_label — the ISO week of the
+    # window's Mon–Fri (R14) — shared with the compiled document
     # and the weekly snapshot so the three can never disagree (BC-16).
     return {
         "period": {
-            "start": fri.isoformat(),
-            "end": thu.isoformat(),
-            "label": week_label(fri, thu),
+            "start": wstart.isoformat(),
+            "end": wend.isoformat(),
+            "label": week_label(wstart, wend),
         },
         "mode": mode,
         "summary": {
@@ -307,7 +307,7 @@ async def analytics(
 
     Deliberately hour-free (owner: hour sums are not a meaningful metric
     here): weekly buckets count tasks and logged sessions, never durations.
-    Buckets are the same Fri→Thu windows as the weekly report, oldest first,
+    Buckets are the same Sat→Fri (R14) windows as the weekly report, oldest first,
     ending with the current window. Dept-scoped managers are pinned to their
     department exactly like /reports/weekly.
     """
@@ -315,8 +315,8 @@ async def analytics(
         raise HTTPException(status_code=403, detail="Managers and executives only")
     tz = str(TZ)
     today = facility_today()
-    fri0, _ = _fri_thu(today)
-    start = fri0 - timedelta(days=7 * (weeks - 1))
+    wstart0, _ = _report_window(today)
+    start = wstart0 - timedelta(days=7 * (weeks - 1))
     # _scope_clause no-ops (returns "", appends nothing) for an org-wide caller
     # — same full membership clause as /reports/weekly, so a dept-scoped
     # manager's trends count the same task family their board and weekly
@@ -404,7 +404,7 @@ async def analytics(
     departments.sort(key=lambda d: -d["open"])
 
     return {
-        "range": {"start": start.isoformat(), "end": (fri0 + timedelta(days=6)).isoformat(),
+        "range": {"start": start.isoformat(), "end": (wstart0 + timedelta(days=6)).isoformat(),
                   "weeks": weeks},
         "weeks": week_series,
         "departments": departments,

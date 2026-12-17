@@ -65,27 +65,27 @@ def log(msg: str) -> None:
 
 
 # ── Pure helpers (unit-testable, no I/O) ────────────────────────────────────
-def fri_thu(ref: date) -> tuple[date, date]:
-    """The Friday->Thursday window containing *ref* — mirrors
-    app.api.reports._fri_thu (kept in sync; that endpoint is the source of
-    truth for the app's report window)."""
-    days_since_fri = (ref.weekday() - 4) % 7
-    fri = ref - timedelta(days=days_since_fri)
-    return fri, fri + timedelta(days=6)
+def report_window(ref: date) -> tuple[date, date]:
+    """The Saturday->Friday R14 report window containing *ref* — mirrors
+    app.api.weekwindow.report_window (kept in sync; that module is the source
+    of truth for the app's report window)."""
+    sat = ref - timedelta(days=(ref.weekday() - 5) % 7)
+    return sat, sat + timedelta(days=6)
 
 
 def compute_windows(ref: date) -> tuple[tuple[date, date], tuple[date, date]]:
-    """(report_window, plan_window). Report = the Fri->Thu window ending on
-    (or containing) *ref* — correct when invoked Thursday 14:00. Plan = the
-    next week (both dates +7)."""
-    report = fri_thu(ref)
+    """(report_window, plan_window). Report = the R14 Sat->Fri window
+    containing *ref* — the scheduler fires Thursday 14:00, the day before the
+    Friday 14:00 submission (R14), so the draft covers the week being
+    reported. Plan = the next week (both dates +7)."""
+    report = report_window(ref)
     plan = (report[0] + timedelta(days=7), report[1] + timedelta(days=7))
     return report, plan
 
 
 def iso_week_label(fri: date, thu: date) -> str:
-    # The week number and year are weekwindow.window_iso_week's — the window's
-    # MONDAY, the same rule /reports/weekly and the compiled document label
+    # The week number and year are weekwindow.window_iso_week's — the ISO
+    # week of the window's Mon–Fri (R14), the same rule /reports/weekly and the compiled document label
     # by. This derived them from the Friday and named a different week than
     # the report every week (and "W53 2027" for a week that does not exist)
     # (review 2026-09-27, BC-16). The ISO-date span stays: it is what the RAG

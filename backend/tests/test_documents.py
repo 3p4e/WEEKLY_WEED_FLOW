@@ -480,12 +480,14 @@ async def test_manager_denied_orgwide_document_by_id(client, admin_headers, org)
     r = await client.get(f"/reports/documents/{org_doc['id']}/export.pdf", headers=mgr)
     assert r.status_code == 403
 
-    # an executive CAN lock a department document
+    # A department report that signs in three steps (D4, Phase 4) is no longer
+    # locked as one step — not even by an executive: it is submitted by
+    # signing it as prepared (tests/test_signoffs.py).
     dept_doc = (await client.post("/reports/documents/compile",
                                   json={"kind": "report", "department_id": depts["qc"]},
                                   headers=admin_headers)).json()
     r = await client.post(f"/reports/documents/{dept_doc['id']}/lock", headers=admin_headers)
-    assert r.status_code == 200 and r.json()["status"] == "locked"
+    assert r.status_code == 409 and "prepared" in r.json()["detail"]
 
 
 async def test_template_sections_shape(client, admin_headers, org):
@@ -502,7 +504,7 @@ async def test_template_sections_shape(client, admin_headers, org):
     assert sec["title_mk"] and sec["approved"] is False
     assert all(f["value"] == "" for f in sec["fields"]), "physical metrics start empty (manual entry)"
     assert sec["narrative"] == {"en": "", "mk": ""}
-    assert doc["content"]["content_version"] == 2
+    assert doc["content"]["content_version"] == 3          # 3: + department registers (Phase 3)
 
     # org-wide doc: per-active-department sections + the org-wide two
     org_doc = (await client.post("/reports/documents/compile", json={"kind": "report"},
@@ -559,9 +561,11 @@ async def test_department_locked_document_immutable_at_db_layer(client, admin_he
     doc = (await client.post("/reports/documents/compile",
                              json={"kind": "report", "department_id": depts["qc"]},
                              headers=admin_headers)).json()
-    await client.post(f"/reports/documents/{doc['id']}/lock", headers=admin_headers)
-    admin = {"id": org["admin_id"], "org_id": org["org_id"], "role": "ADMIN"} \
-        if "admin_id" in org else None
+    # however the report got locked (a department report locks by its
+    # "prepared" signature since Phase 4), the DB refuses to change it
+    from app.db import tasks_admin_pool
+    await tasks_admin_pool().execute(
+        "UPDATE weekly_documents SET status='locked', locked_at=now() WHERE id=$1", doc["id"])
     # reuse the app-user RLS path: UPDATE/DELETE must match nothing on a locked row
     user = {"id": doc["created_by"], "org_id": org["org_id"], "role": "ADMIN",
             "username": "admin", "department_id": None}
@@ -673,15 +677,24 @@ def test_period_label_matches_the_live_report_and_never_names_week_53_of_next_ye
     week that does not exist."""
     from datetime import date
     from app.api.documents import _period
-    from app.api.weekwindow import fri_thu, week_label
-    fri, thu = fri_thu(date(2026, 9, 25))
-    p = _period(fri, thu, custom=False)
-    assert p["label"].startswith("W40 2026") and p["iso_week"] == 40
-    assert p["label"] == week_label(fri, thu)
-    fri, thu = fri_thu(date(2027, 1, 1))
-    p = _period(fri, thu, custom=False)
-    assert p["label"].startswith("W1 2027"), p["label"]
-    assert p["iso_week"] == 1
+    from app.api.weekwindow import legacy_fri_thu, report_window, week_label
+    # R14: Sat 19.09 → Fri 25.09 is numbered by its Mon–Fri, ISO W39
+    # (Mon 28.09.2026 begins Work Week 40 — REPORTING_METHOD R14).
+    start, end = report_window(date(2026, 9, 25))
+    assert (start, end) == (date(2026, 9, 19), date(2026, 9, 25))
+    p = _period(start, end, custom=False)
+    assert p["label"].startswith("W39 2026") and p["iso_week"] == 39
+    assert p["label"] == week_label(start, end)
+    # a pre-R14 Fri→Thu document keeps the label it was compiled with
+    start, end = legacy_fri_thu(date(2026, 9, 25))
+    assert _period(start, end, custom=False)["label"].startswith("W40 2026")
+    # New Year: Sat 26.12.2026 → Fri 01.01.2027 is 2026-W53 (a real week:
+    # 2026 has 53), never "W53 2027"; the next window is W1 2027.
+    start, end = report_window(date(2027, 1, 1))
+    p = _period(start, end, custom=False)
+    assert p["label"].startswith("W53 2026"), p["label"]
+    start, end = report_window(date(2027, 1, 2))
+    assert _period(start, end, custom=False)["label"].startswith("W1 2027")
 
 
 # ── GET /status — per-department submission roll-up ─────────────────────────
@@ -712,9 +725,11 @@ async def test_status_rollup_lifecycle_and_scoping(client, admin_headers, org):
     assert rows["cultivation"]["updated_at"]
     assert rows["qc"]["status"] == "missing"
 
-    # Locking flips it to locked.
-    r = await client.post(f"/reports/documents/{doc_id}/lock", headers=mgr)
-    assert r.status_code == 200, r.text
+    # Submitting flips it to locked: the cultivation manager signs it as
+    # prepared, re-entering their password (three-step sign-off, Phase 4).
+    r = await client.post(f"/reports/documents/{doc_id}/sign",
+                          json={"step": "prepared", "password": "NewPassword123456"}, headers=mgr)
+    assert r.status_code == 201, r.text
     r = await client.get("/reports/documents/status", params={"kind": "report"}, headers=admin_headers)
     assert {d["code"]: d["status"] for d in r.json()["departments"]}["cultivation"] == "locked"
 
