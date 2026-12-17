@@ -200,7 +200,41 @@ def wb_code_of(wwf_code: str | None) -> str | None:
 def _fields(section) -> dict[str, dict]:
     if section["kind"] == "text":
         return {"text": {"k": "text", "type": "textarea"}}
-    return {f["k"]: f for f in (section["definition"] or {}).get("fields", []) if isinstance(f, dict) and f.get("k")}
+    out = {f["k"]: f for f in (section["definition"] or {}).get("fields", []) if isinstance(f, dict) and f.get("k")}
+    if (section["definition"] or {}).get("num"):
+        out.setdefault("no", {"k": "no", "type": "text"})      # the row number (И-n), assigned here
+    out.setdefault("carried_from", {"k": "carried_from", "type": "text"})   # set by carry-over
+    return out
+
+
+# ── numbering and carry-over (Phase 4: the issues register) ──────────────────
+
+_CLOSED = re.compile(r"затвор|closed|заврш|complet|откаж|cancel", re.I)
+
+
+def _status_field(section) -> dict | None:
+    for f in (section["definition"] or {}).get("fields", []):
+        if isinstance(f, dict) and f.get("k") == "status" and f.get("opts") \
+                and any(_CLOSED.search(o) for o in f["opts"]):
+            return f
+    return None
+
+
+def is_open(section, data: dict) -> bool:
+    return not _CLOSED.search(str((data or {}).get("status") or ""))
+
+
+async def next_number(c, section) -> str | None:
+    """The next number of a numbered section (the workbook's И-n): one more
+    than the highest ever given in this department's section, whatever the
+    week — a number is given once and never reused or renumbered."""
+    prefix = (section["definition"] or {}).get("num")
+    if not prefix:
+        return None
+    rows = await c.fetch("SELECT data->>'no' AS no FROM register_rows WHERE section_id=$1", section["id"])
+    pat = re.compile(rf"^{re.escape(prefix)}-(\d+)$")
+    top = max((int(m.group(1)) for r in rows if r["no"] and (m := pat.match(r["no"].strip()))), default=0)
+    return f"{prefix}-{top + 1}"
 
 
 def _num(v: str) -> float:
@@ -298,7 +332,7 @@ def weekly_rows_from_payload(payload: dict) -> dict[str, list[tuple[str, dict]]]
     for i, r in enumerate(payload.get("issues") or []):
         if isinstance(r, dict):
             issues.append((r.get("id") or f"issues:{i}", {
-                "issue": r.get("text") or "", "impact": r.get("impact") or "",
+                "no": r.get("no") or "", "issue": r.get("text") or "", "impact": r.get("impact") or "",
                 "action": r.get("action") or "", "owner": r.get("owner") or "",
                 "due": r.get("due") or "", "pending": "Да | Yes" if r.get("pending") else "",
                 "status": r.get("status") or ""}))
@@ -430,6 +464,8 @@ async def create_row(body: RowIn, actor: dict = Depends(require_role(*ELEVATED_R
         period = check_period(s["mode"], body.period)
         await _refuse_locked(c, s, period)
         data = validate_row(s, body.data)
+        if (s["definition"] or {}).get("num"):
+            data["no"] = await next_number(c, s)          # always given here, never typed
         pos = body.position
         if pos is None:
             pos = await c.fetchval(
@@ -460,6 +496,12 @@ async def update_row(row_id: str, body: RowPatch, actor: dict = Depends(require_
         r, s = await _row_and_section(c, actor, row_id)
         await _refuse_locked(c, s, r["period_key"])
         data = validate_row(s, body.data) if body.data is not None else r["data"]
+        # system fields keep their value: a row's number and carry origin are not edited
+        for k in ("no", "carried_from"):
+            if k in (r["data"] or {}):
+                data[k] = r["data"][k]
+            else:
+                data.pop(k, None)
         row = await c.fetchrow(
             "UPDATE register_rows SET data=$2, position=COALESCE($3, position), source='app',"
             " updated_by=$4, updated_at=now() WHERE id=$1 RETURNING *",
@@ -473,6 +515,53 @@ async def delete_row(row_id: str, actor: dict = Depends(require_role(*ELEVATED_R
         r, s = await _row_and_section(c, actor, row_id)
         await _refuse_locked(c, s, r["period_key"])
         await c.execute("DELETE FROM register_rows WHERE id=$1", r["id"])
+
+
+def previous_week(period: str) -> str:
+    m = _WEEK_RE.match(period)
+    monday = date.fromisocalendar(int(m.group(1)), int(m.group(2)), 1)
+    return week_key(monday - timedelta(days=7))
+
+
+@router.post("/{department_id}/{period}/carry")
+async def carry_open_rows(department_id: str, period: str,
+                          actor: dict = Depends(require_role(*ELEVATED_ROLES))):
+    """Bring last week's open rows into this week — the workbook's ↪: every row
+    of a register with an open/closed status (the issues, QC's deviations, QA's
+    CAPAs …) that is not closed last week and not already here. A carried row
+    keeps its key and its number, so it stays one issue across weeks."""
+    period = check_period("weekly", period)
+    prev = previous_week(period)
+    async with rls(actor) as c:
+        dept = await _department(c, actor, department_id)
+        if await week_locked(c, dept["id"], period):
+            raise HTTPException(409, "This week's report is locked — it is the submitted record")
+        carried = {}
+        for s in await _sections(c, dept["id"], "weekly"):
+            if s["kind"] != "table" or _status_field(s) is None:
+                continue
+            here = {r["row_ref"] for r in await c.fetch(
+                "SELECT row_ref FROM register_rows WHERE section_id=$1 AND period_key=$2", s["id"], period)}
+            rows = await c.fetch(
+                "SELECT row_ref, data FROM register_rows WHERE section_id=$1 AND period_key=$2"
+                " ORDER BY position, created_at", s["id"], prev)
+            pos = await c.fetchval("SELECT COALESCE(MAX(position) + 1, 0) FROM register_rows"
+                                   " WHERE section_id=$1 AND period_key=$2", s["id"], period)
+            n = 0
+            for r in rows:
+                if r["row_ref"] in here or not is_open(s, r["data"]):
+                    continue
+                await c.execute(
+                    "INSERT INTO register_rows(org_id, section_id, department_id, period_key, row_ref,"
+                    " position, data, source, created_by, updated_by)"
+                    " VALUES ($1,$2,$3,$4,$5,$6,$7,'app',$8,$8)"
+                    " ON CONFLICT (org_id, section_id, period_key, row_ref) DO NOTHING",
+                    actor["org_id"], s["id"], dept["id"], period, r["row_ref"], pos + n,
+                    {**(r["data"] or {}), "carried_from": prev}, actor["id"])
+                n += 1
+            if n:
+                carried[s["section_key"]] = n
+    return {"period": period, "from": prev, "carried": carried}
 
 
 @router.post("/backfill")

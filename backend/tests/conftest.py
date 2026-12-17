@@ -97,7 +97,7 @@ async def purge_org(org_id) -> None:
     # parent_id=NULL` here that rewrote every org's lineage in the shared test
     # database (review CS-19); demo_org.py's identical wipe order never needed
     # it either.
-    for table in ("ai_agent_bindings", "ai_pins", "weekly_documents", "workbook_imports",
+    for table in ("ai_agent_bindings", "ai_pins", "document_signoffs", "document_events", "weekly_documents", "workbook_imports",
                   "register_rows", "department_sections", "handoffs",
                   "notifications", "events", "task_comments",
                   "task_workflow_events", "task_assignees", "task_links", "work_sessions",

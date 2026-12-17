@@ -33,6 +33,7 @@ from app.api.weekwindow import (activity_window_sql, legacy_fri_thu as _legacy_f
                                 report_window as _report_window, task_row as _task_row,
                                 week_label, window_iso_week)
 from app.api.registers import registers_for
+from app.api.signoffs import _doc_and_lines as _signoff_lines, read_guard, signoff_applies
 from app.db import rls, rls_users
 from app.deps import dept_scope, is_dept_scoped_role, require_role, uuid_or_404
 from app.roles import DEPT_SCOPED_ROLES, ELEVATED_ROLES, EXECUTIVE_ROLES, MANAGER_ROLES
@@ -1016,6 +1017,10 @@ async def lock_document(doc_id: str, user: dict = Depends(require_role(*ELEVATED
         _scope_guard(user, cur)
         if cur["status"] == "locked":
             raise HTTPException(409, "Already locked")
+        _doc, lines = await _signoff_lines(c, doc_id)
+        if signoff_applies(lines):
+            raise HTTPException(409, "This department report is submitted by signing it as prepared"
+                                     " (POST /reports/documents/{id}/sign) — three-step sign-off, D4")
         row = await c.fetchrow(
             "UPDATE weekly_documents SET status='locked', locked_by=$2, locked_at=now(), updated_at=now()"
             " WHERE id=$1 AND status='draft' RETURNING *", doc_id, user["id"])
@@ -1417,9 +1422,10 @@ async def export_pdf(doc_id: str, user: dict = Depends(require_role(*ELEVATED_RO
     uuid_or_404(doc_id, "Document not found")
     async with rls(user) as c:
         row = await c.fetchrow("SELECT * FROM weekly_documents WHERE id=$1", doc_id)
-    if row is None:
-        raise HTTPException(404, "Document not found")
-    _scope_guard(user, row)
+        if row is None:
+            raise HTTPException(404, "Document not found")
+        # dept scope, widened to the report's signers (QA reviews every department)
+        await read_guard(c, user, doc_id)
     doc = _doc_row(row)
     people = await roster(user)
     # Imported lazily: weasyprint pulls native libs (pango/cairo) — the app
@@ -1626,9 +1632,10 @@ async def export_html(doc_id: str, user: dict = Depends(require_role(*ELEVATED_R
     uuid_or_404(doc_id, "Document not found")
     async with rls(user) as c:
         row = await c.fetchrow("SELECT * FROM weekly_documents WHERE id=$1", doc_id)
-    if row is None:
-        raise HTTPException(404, "Document not found")
-    _scope_guard(user, row)
+        if row is None:
+            raise HTTPException(404, "Document not found")
+        # dept scope, widened to the report's signers (QA reviews every department)
+        await read_guard(c, user, doc_id)
     doc = _doc_row(row)
     people = await roster(user)
     dept = (doc["content"].get("department") or {}).get("code")

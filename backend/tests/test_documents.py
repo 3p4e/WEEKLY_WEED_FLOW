@@ -480,12 +480,14 @@ async def test_manager_denied_orgwide_document_by_id(client, admin_headers, org)
     r = await client.get(f"/reports/documents/{org_doc['id']}/export.pdf", headers=mgr)
     assert r.status_code == 403
 
-    # an executive CAN lock a department document
+    # A department report that signs in three steps (D4, Phase 4) is no longer
+    # locked as one step — not even by an executive: it is submitted by
+    # signing it as prepared (tests/test_signoffs.py).
     dept_doc = (await client.post("/reports/documents/compile",
                                   json={"kind": "report", "department_id": depts["qc"]},
                                   headers=admin_headers)).json()
     r = await client.post(f"/reports/documents/{dept_doc['id']}/lock", headers=admin_headers)
-    assert r.status_code == 200 and r.json()["status"] == "locked"
+    assert r.status_code == 409 and "prepared" in r.json()["detail"]
 
 
 async def test_template_sections_shape(client, admin_headers, org):
@@ -559,9 +561,11 @@ async def test_department_locked_document_immutable_at_db_layer(client, admin_he
     doc = (await client.post("/reports/documents/compile",
                              json={"kind": "report", "department_id": depts["qc"]},
                              headers=admin_headers)).json()
-    await client.post(f"/reports/documents/{doc['id']}/lock", headers=admin_headers)
-    admin = {"id": org["admin_id"], "org_id": org["org_id"], "role": "ADMIN"} \
-        if "admin_id" in org else None
+    # however the report got locked (a department report locks by its
+    # "prepared" signature since Phase 4), the DB refuses to change it
+    from app.db import tasks_admin_pool
+    await tasks_admin_pool().execute(
+        "UPDATE weekly_documents SET status='locked', locked_at=now() WHERE id=$1", doc["id"])
     # reuse the app-user RLS path: UPDATE/DELETE must match nothing on a locked row
     user = {"id": doc["created_by"], "org_id": org["org_id"], "role": "ADMIN",
             "username": "admin", "department_id": None}
@@ -721,9 +725,11 @@ async def test_status_rollup_lifecycle_and_scoping(client, admin_headers, org):
     assert rows["cultivation"]["updated_at"]
     assert rows["qc"]["status"] == "missing"
 
-    # Locking flips it to locked.
-    r = await client.post(f"/reports/documents/{doc_id}/lock", headers=mgr)
-    assert r.status_code == 200, r.text
+    # Submitting flips it to locked: the cultivation manager signs it as
+    # prepared, re-entering their password (three-step sign-off, Phase 4).
+    r = await client.post(f"/reports/documents/{doc_id}/sign",
+                          json={"step": "prepared", "password": "NewPassword123456"}, headers=mgr)
+    assert r.status_code == 201, r.text
     r = await client.get("/reports/documents/status", params={"kind": "report"}, headers=admin_headers)
     assert {d["code"]: d["status"] for d in r.json()["departments"]}["cultivation"] == "locked"
 

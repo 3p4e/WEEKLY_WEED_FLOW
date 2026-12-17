@@ -564,6 +564,52 @@ ALTER TABLE ONLY public.departments FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: document_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.document_events (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    document_id uuid NOT NULL,
+    action text NOT NULL,
+    actor_id uuid NOT NULL,
+    actor_name text,
+    reason text,
+    detail jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT document_events_action_check CHECK ((action = ANY (ARRAY['signed'::text, 'reopened'::text])))
+);
+
+ALTER TABLE ONLY public.document_events FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: document_signoffs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.document_signoffs (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    document_id uuid NOT NULL,
+    department_id uuid,
+    step text NOT NULL,
+    role_label text NOT NULL,
+    signer_id uuid NOT NULL,
+    signer_name text NOT NULL,
+    signer_role text NOT NULL,
+    statement text NOT NULL,
+    signed_at timestamp with time zone DEFAULT now() NOT NULL,
+    superseded_at timestamp with time zone,
+    superseded_by uuid,
+    superseded_reason text,
+    CONSTRAINT document_signoffs_step_check CHECK ((step = ANY (ARRAY['prepared'::text, 'reviewed'::text, 'approved'::text]))),
+    CONSTRAINT document_signoffs_superseded_check CHECK (((superseded_at IS NULL) = (superseded_reason IS NULL)))
+);
+
+ALTER TABLE ONLY public.document_signoffs FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: events; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2505,6 +2551,22 @@ ALTER TABLE ONLY public.departments
 
 
 --
+-- Name: document_events document_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.document_events
+    ADD CONSTRAINT document_events_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: document_signoffs document_signoffs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.document_signoffs
+    ADD CONSTRAINT document_signoffs_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: events events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3394,6 +3456,34 @@ CREATE INDEX department_sections_department_id_idx ON public.department_sections
 
 
 --
+-- Name: document_events_document_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX document_events_document_id_idx ON public.document_events USING btree (document_id, created_at);
+
+
+--
+-- Name: document_signoffs_active_step_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX document_signoffs_active_step_key ON public.document_signoffs USING btree (document_id, step) WHERE (superseded_at IS NULL);
+
+
+--
+-- Name: document_signoffs_department_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX document_signoffs_department_id_idx ON public.document_signoffs USING btree (department_id);
+
+
+--
+-- Name: document_signoffs_document_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX document_signoffs_document_id_idx ON public.document_signoffs USING btree (document_id);
+
+
+--
 -- Name: events_org_created_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4206,6 +4296,20 @@ CREATE TRIGGER audit_departments AFTER INSERT OR DELETE OR UPDATE ON public.depa
 
 
 --
+-- Name: document_events audit_document_events; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_document_events AFTER INSERT OR DELETE OR UPDATE ON public.document_events FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
+
+
+--
+-- Name: document_signoffs audit_document_signoffs; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_document_signoffs AFTER INSERT OR DELETE OR UPDATE ON public.document_signoffs FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
+
+
+--
 -- Name: facility_rooms audit_facility_rooms; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -4771,6 +4875,30 @@ ALTER TABLE ONLY public.department_sections
 
 ALTER TABLE ONLY public.departments
     ADD CONSTRAINT departments_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES public.departments(id) ON DELETE SET NULL;
+
+
+--
+-- Name: document_events document_events_document_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.document_events
+    ADD CONSTRAINT document_events_document_id_fkey FOREIGN KEY (document_id) REFERENCES public.weekly_documents(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: document_signoffs document_signoffs_department_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.document_signoffs
+    ADD CONSTRAINT document_signoffs_department_id_fkey FOREIGN KEY (department_id) REFERENCES public.departments(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: document_signoffs document_signoffs_document_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.document_signoffs
+    ADD CONSTRAINT document_signoffs_document_id_fkey FOREIGN KEY (document_id) REFERENCES public.weekly_documents(id) ON DELETE RESTRICT;
 
 
 --
@@ -5632,6 +5760,18 @@ ALTER TABLE public.department_sections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.departments ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: document_events; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.document_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: document_signoffs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.document_signoffs ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: events; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -6184,6 +6324,20 @@ CREATE POLICY org_isolation ON public.workbook_imports USING ((org_id = app.curr
 
 
 --
+-- Name: document_events org_isolation_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation_insert ON public.document_events FOR INSERT WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
+-- Name: document_signoffs org_isolation_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation_insert ON public.document_signoffs FOR INSERT WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
 -- Name: qc_chain_of_custody org_isolation_insert; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -6202,6 +6356,20 @@ CREATE POLICY org_isolation_insert ON public.qc_oos_register FOR INSERT WITH CHE
 --
 
 CREATE POLICY org_isolation_insert ON public.qc_signatures FOR INSERT WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
+-- Name: document_events org_isolation_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation_select ON public.document_events FOR SELECT USING ((org_id = app.current_org_id()));
+
+
+--
+-- Name: document_signoffs org_isolation_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation_select ON public.document_signoffs FOR SELECT USING ((org_id = app.current_org_id()));
 
 
 --

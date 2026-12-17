@@ -175,10 +175,49 @@ data model and need the owner decisions in §7 first.
     registers; the Import view accepts a workbook export file directly.
   - The full feature inventory, department by department and for the executive page,
     is `docs/WORKBOOK-FEATURE-INVENTORY-2026-12.md`.
-- **Phase 4: Sign-off and issues.**
-  - Add prepared / reviewed / approved steps on `weekly_documents`, each bound to an
-    authenticated user and role.
-  - Add an issues register with owner, due date and status.
+- **Phase 4: Sign-off and issues (done on this branch).**
+  - **Three-step sign-off (D4).** A department's weekly report closes with the three
+    lines its workbook names: prepared, reviewed and approved, each labelled with the
+    role that signs it (`sign` in the catalogue; for example QC is approved by the QP and
+    Warehouse by the Logistics Manager). Each line is an authenticated act:
+    - The signer re-enters their password (the Annex 11 idiom of the QC e-signatures).
+    - The line records name, role, statement and time.
+    - Rules in `app/signoff.py`; API in `app/api/signoffs.py`; migration 0075.
+  - **Rules.**
+    - Lines are signed in order.
+    - One person signs one line (four-eyes).
+    - The signer holds the WWF role mapped from the line's workbook role. A
+      department's own manager role must also belong to that department.
+    - ADMIN never signs.
+    - Signing "prepared" is the submission: it locks the report, and that week's
+      registers with it.
+    - Before that, the workbook's submit checks are shown as warnings: blocked tasks
+      without a reason, overdue tasks, and open issues with no date that are not
+      pending.
+  - **Reopen.**
+    - It needs a reason of at least 10 characters and the password.
+    - QA or an executive may always reopen. Otherwise only the last signer may
+      withdraw their own step while nothing later stands on it.
+    - The signatures are superseded, not deleted. The week log keeps every
+      signing and reopening.
+    - `document_signoffs` and `document_events` are append-only for the app role.
+  - **Reading another department's report.** A reviewer outside the department (QA
+    reviews every department) may read the reports they sign. The **Sign-off** view
+    lists the reports waiting for your line, next to the report itself.
+  - **The single lock stays** for the org-wide document, plan documents and
+    departments the workbooks do not cover (Security).
+  - **Issues register.**
+    - Numbered sections (the workbook's `И-n`) get their number from the system once.
+      It is never typed, changed or reused.
+    - `POST /registers/{department}/{week}/carry` (↪ in the Registers view) brings last
+      week's open rows (issues, deviations, CAPAs …) into this week. A carried row keeps
+      its number and key.
+  - **Second-opinion review.** `nvidia/nemotron-3-ultra-550b-a55b` reviewed the phase 4
+    diff and returned 12 findings. Four were real and fixed: reopen re-checked inside
+    the privileged transaction, concurrent signing returns 409, the preparer cannot
+    reopen after review, and the issue number is immutable. One was partly real:
+    concurrent carry is now idempotent. The rest were checked and rejected, with the
+    reasons in the PR.
 - **Phase 5: Year documents.**
   - Annual, Operational and Plan/Roadmap/Budget per department-year, with the automatic
     calculations, budget totals (MKD/EUR, VAT) and plan acceptance into next year's weeks.
@@ -206,6 +245,14 @@ data model and need the owner decisions in §7 first.
 ## 7. Decisions for the owner
 
 **All five accepted by the owner on 17.12.2026, as recommended.**
+
+**Open from Phase 4 — D6, sign roles WWF does not have yet.**
+- *Procurement Officer* (prepares Procurement's report) and *Finance* (reviews it) have
+  no WWF role. For now an executive (OWNER, CEO, COO) signs those lines.
+- *Warehouse Keeper* and *Fertigation Technician* are staff. Staff do not open report
+  documents in WWF, so their department's manager (WH_MGR, IR_MGR) prepares instead.
+- *Recommendation:* add a Procurement manager role and decide who signs for Finance.
+  Keep the staff lines with their managers until staff sign-in to documents is wanted.
 
 
 - **D1 – Department set.** Add `qp` and `procurement`, and rename fertigation, warehouse

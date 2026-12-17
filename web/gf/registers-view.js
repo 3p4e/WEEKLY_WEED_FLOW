@@ -81,6 +81,7 @@ const inSt = 'font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var
 
 function cell(sec, row, f, ro) {
   const v = (row && row.data && row.data[f.k] != null) ? String(row.data[f.k]) : '';
+  if (f.k === 'no' && (sec.definition || {}).num) ro = true;     // the number is given by the system
   if (ro) return `<td style="padding:4px 6px;font-size:12.5px;white-space:pre-wrap;vertical-align:top">${GF.esc(bi(v) || v || '')}</td>`;
   const id = `data-reg-row="${row ? row.id : ''}" data-reg-sec="${sec.id}" data-reg-k="${GF.esc(f.k)}"`;
   const on = `onchange="GF.WWF.regSaveCell(this)"`;
@@ -119,7 +120,8 @@ function sectionHtml(sec, ro) {
       </div>`).join('');
     return `<div class="reg-sec" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface)">${title}${help}${items || `<div style="font-size:12px;color:var(--ink-3)">—</div>`}</div>`;
   }
-  const fields = (def.fields || []).filter(f => f && f.k);
+  let fields = (def.fields || []).filter(f => f && f.k);
+  if (def.num && !fields.some(f => f.k === 'no')) fields = [{ k: 'no', t: 'Бр. | No.', type: 'text' }].concat(fields);
   const lists = fields.filter(f => f.list && f.list.length).map(f =>
     `<datalist id="reg-list-${sec.id}-${GF.esc(f.k)}">${f.list.map(o => `<option value="${GF.esc(o)}">`).join('')}</datalist>`).join('');
   const ths = fields.map(f => `<th style="text-align:left;font-size:11px;font-weight:600;color:var(--ink-2);padding:4px 6px;vertical-align:bottom">
@@ -146,6 +148,7 @@ GF.views.registers = function () {
       <b style="font-size:13px;min-width:78px;text-align:center">${GF.esc(st.week || '')}</b>
       <button class="btn btn-sm" onclick="GF.WWF.regShiftWeek(1)">›</button>
       <button class="btn btn-sm" onclick="GF.WWF._reg.week=null;GF.WWF.regLoad()">${AL('This week', 'Оваа недела')}</button>
+      ${d && !d.locked ? `<button class="btn btn-sm" title="${AL('The open issues, deviations and other open rows of last week come into this week, with their numbers', 'Отворените проблеми, отстапувања и другите отворени редови од минатата недела доаѓаат во оваа недела, со своите броеви')}" onclick="GF.WWF.regCarry()">↪ ${AL('Bring open rows from last week', 'Пренеси ги отворените редови од минатата недела')}</button>` : ''}
     </div>`;
   if (st.err) return `<div style="padding:4px 2px 40px">${head}<div style="color:#E5484D;font-size:13px">${GF.esc(st.err)}</div></div>`;
   if (!d) return `<div style="padding:4px 2px 40px">${head}<div style="color:var(--ink-3);font-size:13px">${st.busy ? AL('Loading…', 'Се вчитува…') : (st.depts && !st.depts.length ? AL('No department of this organisation has its workbook registers yet — an administrator syncs them.', 'Ниту еден сектор сè уште нема регистри — администраторот ги синхронизира.') : '')}</div></div>`;
@@ -174,6 +177,16 @@ GF.WWF.regSaveCell = async (el) => {
     el.style.borderColor = '#E5484D';
     GF.toast(e.message, 'error');
   }
+};
+
+GF.WWF.regCarry = async () => {
+  try {
+    const r = await GF.API._req('POST', `/registers/${st.dept}/${st.week}/carry`);
+    const n = Object.values(r.carried || {}).reduce((a, b) => a + b, 0);
+    GF.toast(n ? AL(`${n} rows brought from last week`, `${n} редови пренесени од минатата недела`)
+               : AL('Nothing open last week to bring', 'Нема отворени редови од минатата недела'), n ? 'success' : 'info');
+    GF.WWF.regLoad();
+  } catch (e) { GF.toast(e.message, 'error'); }
 };
 
 GF.WWF.regAddRow = async (secId) => {

@@ -36,7 +36,7 @@ test('tasks module: roles=null, correct keys', () => {
   // handoffs list is addressed to every manager role, and the audit module
   // admits only QA/QC/QP.
   const expectedKeys = ['depthome','mywork','board','timeline','calendar','myday','team',
-    'coord','approvals','dash','report','registers','inbox','search','import','intake'];
+    'coord','approvals','dash','report','registers','signoffs','inbox','search','import','intake'];
   assert.deepEqual(toJS(mod.keys), expectedKeys);
   close();
 });
