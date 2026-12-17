@@ -235,6 +235,7 @@ GF.views.registers = function () {
       <button class="btn btn-sm" onclick="GF.WWF.regShiftYear(-1)">‹</button>
       <b style="font-size:13px;min-width:48px;text-align:center">${GF.esc(String(st.year || ''))}</b>
       <button class="btn btn-sm" onclick="GF.WWF.regShiftYear(1)">›</button>`}
+      ${d && !d.locked && GF.WWF.raToggle ? `<button class="btn btn-sm${(GF.WWF._ra || {}).open ? ' btn-primary' : ''}" title="${AL('Ask the assistant to propose changes to these registers; you tick what is applied', 'Побарајте од асистентот да предложи промени во регистрите; вие означувате што се применува')}" onclick="GF.WWF.raToggle()">✨ ${AL('Assistant', 'Асистент')}</button>` : ''}
       ${st.mode === 'weekly' && d && !d.locked ? `<button class="btn btn-sm" title="${AL('The open issues, deviations and other open rows of last week come into this week, with their numbers', 'Отворените проблеми, отстапувања и другите отворени редови од минатата недела доаѓаат во оваа недела, со своите броеви')}" onclick="GF.WWF.regCarry()">↪ ${AL('Bring open rows from last week', 'Пренеси ги отворените редови од минатата недела')}</button>` : ''}
     </div>
     <div class="reg-modes" style="display:flex;gap:6px;flex-wrap:wrap;margin:0 4px 10px">
@@ -263,7 +264,7 @@ GF.views.registers = function () {
     ? `<div class="reg-sec" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface)">
          <b style="font-size:13.5px">${GF.esc(AL(sec.title, sec.title_mk || sec.title))}</b> <span style="font-size:11px;color:var(--ink-3)">${AL('calculated', 'пресметано')}</span>${autoHtml(sec)}</div>`
     : sectionHtml(sec, ro).replace(/<\/div>\s*$/, extras(sec) + '</div>');
-  return `<div id="registers-view" style="padding:4px 2px 40px">${head}${note}
+  return `<div id="registers-view" style="padding:4px 2px 40px">${head}${note}${!ro && GF.WWF.raHtml ? GF.WWF.raHtml() : ''}
     ${sections.length ? sections.map(render1).join('') : `<div style="color:var(--ink-3);font-size:13px">${AL('This department has no registers yet.', 'Овој сектор сè уште нема регистри.')}</div>`}
   </div>`;
 };

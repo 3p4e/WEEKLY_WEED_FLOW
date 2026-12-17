@@ -173,6 +173,32 @@ ALTER TABLE ONLY public.ai_pins FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: assistant_proposals; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.assistant_proposals (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    department_id uuid NOT NULL,
+    mode text NOT NULL,
+    period_key text NOT NULL,
+    request text NOT NULL,
+    summary text,
+    actions jsonb DEFAULT '[]'::jsonb NOT NULL,
+    dropped jsonb DEFAULT '[]'::jsonb NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    result jsonb,
+    created_by uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    decided_by uuid,
+    decided_at timestamp with time zone,
+    CONSTRAINT assistant_proposals_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'applied'::text, 'discarded'::text, 'undone'::text])))
+);
+
+ALTER TABLE ONLY public.assistant_proposals FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: audit_log; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2405,6 +2431,14 @@ ALTER TABLE ONLY public.ai_pins
 
 
 --
+-- Name: assistant_proposals assistant_proposals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.assistant_proposals
+    ADD CONSTRAINT assistant_proposals_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: audit_log audit_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3372,6 +3406,13 @@ CREATE UNIQUE INDEX ai_agent_bindings_org_scope_uniq ON public.ai_agent_bindings
 
 
 --
+-- Name: assistant_proposals_department_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX assistant_proposals_department_id_idx ON public.assistant_proposals USING btree (department_id, period_key);
+
+
+--
 -- Name: audit_log_created_at_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4275,6 +4316,13 @@ CREATE TRIGGER audit_ai_pins AFTER INSERT OR DELETE OR UPDATE ON public.ai_pins 
 
 
 --
+-- Name: assistant_proposals audit_assistant_proposals; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_assistant_proposals AFTER INSERT OR DELETE OR UPDATE ON public.assistant_proposals FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
+
+
+--
 -- Name: batch_commercial_identities audit_batch_commercial_identities; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -4813,6 +4861,14 @@ ALTER TABLE ONLY public.ai_pins
 
 ALTER TABLE ONLY public.ai_pins
     ADD CONSTRAINT ai_pins_week_id_fkey FOREIGN KEY (week_id) REFERENCES public.calendar_weeks(id) ON DELETE CASCADE;
+
+
+--
+-- Name: assistant_proposals assistant_proposals_department_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.assistant_proposals
+    ADD CONSTRAINT assistant_proposals_department_id_fkey FOREIGN KEY (department_id) REFERENCES public.departments(id) ON DELETE RESTRICT;
 
 
 --
@@ -5764,6 +5820,12 @@ ALTER TABLE public.ai_agent_bindings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ai_pins ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: assistant_proposals; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.assistant_proposals ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: audit_log audit_insert; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -5992,6 +6054,13 @@ CREATE POLICY org_isolation ON public.ai_agent_bindings USING ((org_id = app.cur
 --
 
 CREATE POLICY org_isolation ON public.ai_pins USING (((org_id = app.current_org_id()) AND ((subject_user_id IS NULL) OR (subject_user_id = app.current_user_id()) OR app.is_elevated()))) WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
+-- Name: assistant_proposals org_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation ON public.assistant_proposals USING ((org_id = app.current_org_id())) WITH CHECK ((org_id = app.current_org_id()));
 
 
 --

@@ -291,11 +291,65 @@ data model and need the owner decisions in §7 first.
     (`ON CONFLICT DO UPDATE` locks and reads the latest committed row), answer overwrite on
     import (the overlay keeps the existing answer), sub-department targeting (workbooks
     exist per top-level department by design).
-- **Phase 7: Assistant actions.**
-  - A server-side "propose → confirm" flow for row edits over the Letta bindings, keeping
-    keys off the browser.
-  - The workbook's browser-held provider keys and third-party relay are **not** carried
-    over.
+- **Phase 7: Assistant actions (done on this branch).**
+  - **What the workbooks do.** The chat answers a request with an `<<<ACTIONS>>>` list (add,
+    edit or delete a row), shows each with a checkbox, and "Apply the ticked ones" writes them
+    with a one-click undo. The model is called with a provider key held in the browser, or
+    through a third-party relay.
+  - **What WWF does instead.** The browser holds no key and calls no model. The request goes
+    to `POST /registers/{dept}/{period}/assist?mode=`. The server sends the model a prompt
+    built from that department's registers, through the Letta binding of a new AI function,
+    `register_assist` (elevated roles; an administrator binds it in Settings → AI like any
+    other). The model's answer is checked and **kept server-side** (`assistant_proposals`,
+    migration 0077).
+  - **What the assistant may touch.** It follows the workbook's agent rules:
+    - entered sections only: never a calculated one, never one marked `noagent` or `decision`;
+    - never a field marked `decision` (a QC verdict, a supplier approval);
+    - never the system fields `no` and `carried_from`, and never a `days` field;
+    - never a locked week.
+    - Select values are matched by either half of the option. `DD.MM.YYYY` dates are
+      converted; impossible dates are refused.
+    - At most 40 items, and one change per row.
+    - Everything refused is listed with its reason. The register data reaches the model
+      fenced as data, never as instructions.
+  - **Confirming.** Only the person who asked can apply, discard or undo.
+    - Nothing is pre-ticked.
+    - The person may edit the proposed values. Their edits go through the same row
+      validation, and cannot reach a decision or system field.
+    - An item whose row changed after the proposal, or whose field has since become a
+      decision field, is refused (409), and nothing is written. Apply is one transaction.
+  - **Undo.** It restores every row (a deleted row comes back with its id) while nobody has
+    changed those rows since. Otherwise it refuses, and the rows are undone by hand.
+  - **Screen.** "✨ Assistant" in the registers view (not on a locked week): request box,
+    summary, one card per item with editable values, the old value struck through for edits,
+    the removed row shown for deletes, "Apply the ticked ones" / "Tick all" / "Discard", then
+    "Undo".
+  - **Not carried over.** The workbook's provider keys, relay, browser-side RAG and its own
+    memory store. Letta keeps the agent's memory, server-side.
+  - **Tests.** `test_assist.py` (8: agent rules, ticked-only apply with edits, asker-only,
+    stale row, field turned decision, undo incl. delete, locked week, parser) and
+    `register-assist.test.js` (3). Neighbouring backend suites 158 passed, frontend 813/813,
+    e2e 16/16, bandit clean.
+  - **Delegation (NVIDIA NIM, `ops/agent/nim.py`).**
+    - `qwen/qwen4-35b-a3b` drafted the reply parser and normalizer: 3 defects fixed (an
+      unhashable place/row silently dropped every action, deletes were not checked against a
+      writable place, number formatting).
+    - It drafted the backend tests: rewritten by hand (department code instead of id, an
+      undefined variable); its scenario list was kept.
+    - It drafted the review panel: 6 defects fixed (edits lost on re-render, a non-existent
+      language flag, empty delete cards, the request text lost on re-render, Macedonian errors
+      including a Latin-script word, off-system styles).
+    - `qwen/qwen4-35b-a3b` and `nvidia/nemotron-3-ultra-550b-a55b` reviewed the diff. Two
+      findings were real and are fixed (re-check stored fields against the current
+      definition; the proposal's own org on an undo re-insert), plus a confirm before Undo.
+      Rejected after checking:
+      - org-wide bypass: only the asker applies;
+      - system fields: already excluded, and tested;
+      - per-section lock: the lock is per department and week;
+      - re-inserting a deleted row with its own id: on purpose;
+      - cross-tab state: each tab has its own;
+      - CSRF: authentication is by header token;
+      - person edits skipping coercion: `validate_row` is the gate.
 
 ## 6. What Phase 1 deliberately does not do
 
