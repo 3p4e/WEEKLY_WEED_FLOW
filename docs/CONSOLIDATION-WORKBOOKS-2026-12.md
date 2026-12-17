@@ -1,0 +1,177 @@
+# Consolidating the department workbooks into Weekly Weed Flow
+
+**Date:** 17.12.2026 · **Branch:** `claude/weekly-read-flow-setup-yft7if`
+**Inputs:** the CoA_TRACK handover (`docs/HANDOVER_QC_Platform_2026-12-17.md`, PR #57) and
+the built department workbooks it imports (`imports/coa_track/html/`, engine build
+`2026.12.12-1`). The workbook *source* (`3p4e/CoA_TRACK`) was not reachable from this
+session; everything below is read from the built HTML, whose engine code is inlined, and
+from this repository.
+
+## 1. Direction (owner, 17.12.2026)
+
+Weekly Weed Flow (WWF / GrowFlow) is the **helping tool that tracks and organises the tasks
+and activities of every department at Purely Plant**. The QMS-creation add-ons
+(`qms-creator/`, the QMS document routes) and the QC LIMS add-ons (`/qc/*` products,
+specifications, certificates, CoQ, potency) are **outside that purpose** and are not
+extended by this work. They are not deleted here either: removing them is a separate,
+destructive step that needs its own go-ahead (see §7, decision D5).
+
+The department workbooks are where the planning and reporting workflow has moved on since
+WWF was last developed. This document is the map for bringing that workflow into WWF and
+for retiring the WWF parts it has overtaken.
+
+As CoA_TRACK ruling **R24** requires for every in-house tool, WWF remains **in testing, a
+help tool, outside the QMS, not validated**.
+
+## 2. The workbook pipeline, as built
+
+One engine, nine departments, everything in the browser:
+
+1. **Per-department configuration** (`CFG`): `code`, bilingual `name`, and four section
+   lists, `weekly[]`, `annual[]`, `ops[]` and `plan[]`. Each section is
+   `{id, t:"MK | EN", kind, task, auto, sum, fields:[{k, t, type, opts}]}`. The engine is
+   identical for every department; only these definitions differ. For example, QC weekly
+   is `key, tasks, c_days, tests, coq, dev, issues, next`, while Cultivation adds
+   `plants, harvest, ipm, env`.
+2. **Weekly plan/report** for an ISO week (`2026-W50`). Each week holds the section rows,
+   an issue counter, **three typed signatures** (prepared / reviewed / approved), and a
+   lock. Tasks carry `status, prio, type, area, project, start, end, progress, days,
+   owner, helpers, ref, deps, tags, check[], blocker, outcome, why, notes`, plus
+   **carry-over** (`carried`, `src`, `rolls`). Effort is tracked as **progress % and days
+   worked; there are no hours**.
+3. **Annual 2026**, **Operational 2026**, and **Plan/Roadmap/Budget 2027** tabs. Each is
+   sectioned the same way, with automatic calculations (by type, by month, Gantt, budget
+   totals in MKD and EUR at 61.5, VAT 18 %). Cultivation also has an annual cultivation
+   plan and Production an annual drying plan. **Plan acceptance** fills next year's weeks
+   with the planned items.
+4. **Export** to the executive:
+   - `pp-weekly-dept/2`: one department-week, with tasks normalised by `cleanT` to the
+     WWF status enum and an `external_ref` of `pp-wb:<code>:<id>`.
+   - `pp-dept-annual/1`: one department-year.
+5. **Executive overview** (`EXECUTIVE_WEEKLY_COMPILE.html`):
+   - Merges those files per department-week. An older file never replaces a newer one,
+     and a draft never silently replaces a submitted file.
+   - Writes **directives / decisions** (`pp-exec-directives/1`) back to the departments,
+     which upsert them into their plan.
+6. **Assistant ("Blaze")**:
+   - Chat over the open page that proposes `<<<ACTIONS>>>` (add, edit or delete rows).
+     The user confirms each action before it is applied.
+   - Memory, local BM25 document search, file ingest, and Whisper speech-to-text.
+   - Every provider is called **from the browser with the user's own key**.
+
+**Rulings carried by the workbooks** that bind WWF too:
+
+- **R14:** ISO week Mon→Sun, Europe/Skopje; the report window runs Saturday→Friday and
+  the report is submitted Friday by 14:00.
+- **R20:** software and IT work is aggregated into one task, listed last.
+- **R22:** document codes come only from the register.
+- **R24 / R25:** status labelling, and "in-house" is kept untranslated.
+- **R12:** people are named by role.
+
+## 3. Mapping onto WWF
+
+| Workbook | WWF today | Fit |
+|---|---|---|
+| Task rows (`cleanT`) | `tasks` + `POST /capture/import` (`wwf-capture/v2`) | **Direct.** Same status enum, same `external_ref` idea, `reference_code`, `week_start`, `due_date`, `outcome`, `blocker_reason`. Priority `normal`→`medium`, `helpers`→assignees, `check[]`→subtasks. |
+| Department set (9) | `departments` (cultivation, cloning, nursery, irrigation, production, qc, quality_assurance, logistics, security, tooling) | **Partly.** fertigation≈irrigation, warehouse≈logistics, maintenance≈tooling, qa≈quality_assurance. **QP and Procurement have no WWF department.** Security has no workbook. |
+| Weekly sections / registers (tests, CoQ, dev, issues, harvest, IPM, …) | `weekly_documents.content.template_sections` (fixed `_TEMPLATE_REGISTRY` fields, filled by hand) | **Gap.** WWF has fixed form fields; the workbooks have configurable *row registers* per department. |
+| Issues register (`no, impact, action, owner, due, status`) | none (only `blocker_reason` on a task) | **Gap.** |
+| Three signatures (prepared/reviewed/approved) | single `lock` by one user | **Gap.** WWF is stronger on identity (authenticated lock), weaker on the three-step sign-off. |
+| Carry-over of unfinished tasks | plan = open tasks with `week_start ≤ thu` | **Equivalent in effect.** WWF never copies a task, which is better than the workbook's `src` copies. |
+| Annual / Operational / Plan-Roadmap-Budget | none | **Gap.** The largest one. |
+| Executive merge + directives back | `execreport-view.js` + `GET /reports/documents/status` (read-only roll-up) | **Partly.** No directives/decisions channel back to departments. |
+| Assistant: proposals the user confirms | Letta-backed AI sections, approved before lock | **Partly.** WWF keys stay server-side (better); no row-level "propose → confirm" actions yet. |
+| Browser storage, JSON files moved by hand | Postgres with RLS, audit log | WWF is the system of record; the workbook files must be **imported**, not lost. |
+
+## 4. WWF features the workbooks have overtaken (outdated)
+
+1. **Week window.** `weekwindow.fri_thu()` builds documents on a **Friday→Thursday**
+   window. R14 sets the ISO week (Mon→Sun) with a Saturday→Friday report window and a
+   Friday 14:00 submission. Every weekly document, the Thursday 14:00 snapshot job
+   (`backend/scripts/weekly_snapshot.py`) and the plan window are affected.
+2. **Department set.** WWF's codes predate the nine workbook departments. QP and
+   Procurement are missing; Fertigation, Warehouse and Maintenance go by other codes.
+3. **Fixed template sections.** `_TEMPLATE_REGISTRY` (`documents.py`) hard-codes one GMP
+   grid per department, with empty fields filled by hand. The workbooks replaced this with
+   a configurable section and register model per department. It is the same idea, and the
+   workbook version is the one in use.
+4. **Hours as the effort measure.** The weekly document's `ribbon`, `per_sop` hours and
+   overtime/night metrics, and `/reports/weekly`'s per-person hours bands, are built on
+   `work_sessions`. The workbooks measure **progress % and days**, and WWF's own analytics
+   already went hour-free. Hours stay as optional data but stop being the headline (D3).
+5. **Single-user lock as the sign-off.** It is superseded by prepared / reviewed /
+   approved, with WWF keeping authenticated users rather than typed names.
+6. **Executive view without a return channel.** Directives and decisions now flow back
+   from the executive to the departments.
+7. **Priority scale.** Workbooks use high / normal / low; WWF uses
+   low / medium / high / critical. The import maps normal→medium. Keeping `critical` is
+   harmless.
+
+## 5. Phased plan
+
+Each phase is shippable on its own and keeps the app working. Phases 2 onward change the
+data model and need the owner decisions in §7 first.
+
+- **Phase 1: Import bridge (this branch, no owner decision needed).**
+  - `POST /workbook/import` accepts the `pp-weekly-dept/2` and `pp-dept-annual/1` files
+    the workbooks already export.
+  - Tasks go through the existing capture pipeline, with the same validation, department
+    scoping, idempotency and forward-only status.
+  - Every file is also archived whole in `workbook_imports`, so registers, signatures,
+    issues and annual/budget data are kept losslessly until their own tables exist.
+  - The executive's replacement rules are kept: an older `generated` is refused, and a
+    draft does not replace a submitted file without `force`.
+  - `GET /workbook/imports` and `GET /workbook/imports/{id}` read the archive back.
+- **Phase 2: Department model and week model.**
+  - Align the department set (D1) and switch the weekly document window to R14 (D2),
+    with a migration that keeps existing documents readable.
+- **Phase 3: Configurable sections and registers.**
+  - Move the per-department section definitions (the workbook `CFG.weekly`) into a
+    `department_sections` table.
+  - Store register rows in `weekly_register_rows`.
+  - Render them in the weekly document instead of `_TEMPLATE_REGISTRY`.
+  - Back-fill from the Phase 1 archive.
+- **Phase 4: Sign-off and issues.**
+  - Add prepared / reviewed / approved steps on `weekly_documents`, each bound to an
+    authenticated user and role.
+  - Add an issues register with owner, due date and status.
+- **Phase 5: Year documents.**
+  - Annual, Operational and Plan/Roadmap/Budget per department-year, with the automatic
+    calculations, budget totals (MKD/EUR, VAT) and plan acceptance into next year's weeks.
+  - Add the cultivation and drying annual plans.
+- **Phase 6: Executive loop.**
+  - Directives and decisions from the executive back to the departments, visible in the
+    department's plan.
+- **Phase 7: Assistant actions.**
+  - A server-side "propose → confirm" flow for row edits over the Letta bindings, keeping
+    keys off the browser.
+  - The workbook's browser-held provider keys and third-party relay are **not** carried
+    over.
+
+## 6. What Phase 1 deliberately does not do
+
+- It does not render the archived registers. They are stored now and shown from Phase 3.
+- It does not rename departments. A workbook code is resolved through an alias table
+  (`fertigation`→`irrigation`, `warehouse`→`logistics`, `maintenance`→`tooling`,
+  `qa`→`quality_assurance`). `qp` and `procurement` resolve to no department until D1 is
+  decided; their files are still archived, and their tasks import without a department.
+- The workbook `owner` is free text, often a role, while WWF's owner is a username. The
+  importer files tasks under the importing user and keeps the original owner and helpers
+  in the archived file.
+
+## 7. Decisions for the owner
+
+- **D1 – Department set.** Add `qp` and `procurement`, and rename fertigation, warehouse
+  and maintenance to match the workbooks? Or keep WWF's codes and map aliases forever?
+  *Recommendation:* add the two missing departments and keep WWF's codes with display
+  names matching the workbooks; codes are stable keys and renaming them touches every
+  task row.
+- **D2 – Week window.** Move weekly documents from Fri→Thu to R14 (ISO week; report
+  window Sat→Fri; due Friday 14:00)? *Recommendation:* yes, R14 is the newer ruling.
+- **D3 – Hours.** Demote hours to optional detail and use progress % and days as the
+  headline effort, as the workbooks and WWF's analytics already do? *Recommendation:* yes.
+- **D4 – Sign-off.** Three steps (prepared / reviewed / approved), each an authenticated
+  user, replacing the single lock? *Recommendation:* yes.
+- **D5 – QMS and QC LIMS add-ons.** Leave them dormant in the code, or remove them in a
+  separate change? *Recommendation:* leave them dormant until the department workflow has
+  replaced the workbooks in practice, then remove them in one reviewed change.

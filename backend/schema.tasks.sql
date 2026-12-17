@@ -2210,6 +2210,34 @@ ALTER TABLE ONLY public.work_sessions FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: workbook_imports; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.workbook_imports (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    format text NOT NULL,
+    dept_code text NOT NULL,
+    department_id uuid,
+    period_key text NOT NULL,
+    status text NOT NULL,
+    generated_at timestamp with time zone,
+    payload jsonb NOT NULL,
+    tasks_created integer DEFAULT 0 NOT NULL,
+    tasks_updated integer DEFAULT 0 NOT NULL,
+    tasks_skipped integer DEFAULT 0 NOT NULL,
+    replaced_count integer DEFAULT 0 NOT NULL,
+    imported_by uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT workbook_imports_format_check CHECK ((format = ANY (ARRAY['pp-weekly-dept/2'::text, 'pp-dept-annual/1'::text]))),
+    CONSTRAINT workbook_imports_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'submitted'::text])))
+);
+
+ALTER TABLE ONLY public.workbook_imports FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: ai_agent_bindings ai_agent_bindings_org_id_function_key_scope_scope_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3106,6 +3134,22 @@ ALTER TABLE ONLY public.work_sessions
 
 
 --
+-- Name: workbook_imports workbook_imports_org_format_dept_period_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workbook_imports
+    ADD CONSTRAINT workbook_imports_org_format_dept_period_key UNIQUE (org_id, format, dept_code, period_key);
+
+
+--
+-- Name: workbook_imports workbook_imports_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workbook_imports
+    ADD CONSTRAINT workbook_imports_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: ai_agent_bindings_org_scope_uniq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3918,6 +3962,20 @@ CREATE INDEX work_sessions_task_idx ON public.work_sessions USING btree (task_id
 
 
 --
+-- Name: workbook_imports_department_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX workbook_imports_department_id_idx ON public.workbook_imports USING btree (department_id);
+
+
+--
+-- Name: workbook_imports_org_period_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX workbook_imports_org_period_idx ON public.workbook_imports USING btree (org_id, period_key);
+
+
+--
 -- Name: ai_agent_bindings audit_ai_agent_bindings; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -4405,6 +4463,13 @@ CREATE TRIGGER audit_weekly_documents AFTER INSERT OR DELETE OR UPDATE ON public
 --
 
 CREATE TRIGGER audit_work_sessions AFTER INSERT OR DELETE OR UPDATE ON public.work_sessions FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
+
+
+--
+-- Name: workbook_imports audit_workbook_imports; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_workbook_imports AFTER INSERT OR DELETE OR UPDATE ON public.workbook_imports FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
 
 
 --
@@ -5288,6 +5353,14 @@ ALTER TABLE ONLY public.work_sessions
 
 
 --
+-- Name: workbook_imports workbook_imports_department_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.workbook_imports
+    ADD CONSTRAINT workbook_imports_department_id_fkey FOREIGN KEY (department_id) REFERENCES public.departments(id) ON DELETE SET NULL;
+
+
+--
 -- Name: ai_agent_bindings; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5935,6 +6008,13 @@ CREATE POLICY org_isolation ON public.work_sessions USING ((org_id = app.current
 
 
 --
+-- Name: workbook_imports org_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation ON public.workbook_imports USING ((org_id = app.current_org_id())) WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
 -- Name: qc_chain_of_custody org_isolation_insert; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -6316,6 +6396,12 @@ ALTER TABLE public.weekly_documents ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.work_sessions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: workbook_imports; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.workbook_imports ENABLE ROW LEVEL SECURITY;
 
 --
 -- PostgreSQL database dump complete
