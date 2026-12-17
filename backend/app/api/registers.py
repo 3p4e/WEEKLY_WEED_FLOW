@@ -378,6 +378,57 @@ async def apply_weekly_payload(c, org_id, dept_id, period: str, payload: dict, a
     return {"rows": written, "unknown_sections": sorted(unknown)}
 
 
+# pp-dept-annual/1 packs -> section modes
+YEAR_PACKS = {"annual": "annual", "ops": "ops", "plan": "plan",
+              "cultivation_plan": "cplan", "drying_plan": "dplan"}
+
+
+async def apply_year_payload(c, org_id, dept_id, wb_code: str, period: str, payload: dict, actor_id) -> dict:
+    """Write an annual workbook file's year documents for one department-year:
+    the annual report, the operational report, the plan / roadmap / budget,
+    and Cultivation's / Production's plans. As for a week, the rows the
+    workbook owns are replaced as a whole and rows entered in WWF are kept.
+    Calculated sections are not stored (WWF calculates them itself)."""
+    written, unknown = 0, []
+    for pack_key, mode in YEAR_PACKS.items():
+        pack = payload.get(pack_key)
+        if not isinstance(pack, dict):
+            continue
+        secs = {s["section_key"]: s for s in await _sections(c, dept_id, mode) if s["kind"] != "auto"}
+        await c.execute(
+            "DELETE FROM register_rows WHERE department_id=$1 AND period_key=$2 AND source='workbook'"
+            " AND section_id = ANY($3::uuid[])", dept_id, period, [s["id"] for s in secs.values()])
+        for key, sec_pack in pack.items():
+            sec = secs.get(key)
+            rows = sec_pack.get("rows") if isinstance(sec_pack, dict) else None
+            if not isinstance(rows, list):
+                continue
+            if sec is None:
+                if rows:
+                    unknown.append(f"{mode}.{key}")
+                continue
+            seen = set()
+            for pos, r in enumerate(rows):
+                if not isinstance(r, dict):
+                    continue
+                ident = r.get("src") or r.get("id") or r.get("key")
+                ref = f"pp-wb:{wb_code}:{ident}" if ident else f"{mode}:{key}:{pos}"
+                if ref in seen:
+                    ref = f"{ref}#{pos}"
+                seen.add(ref)
+                data = {k: v for k, v in _scalar_row(r).items() if k not in ("id", "src")}
+                await c.execute(
+                    "INSERT INTO register_rows(org_id, section_id, department_id, period_key, row_ref,"
+                    " position, data, source, created_by, updated_by)"
+                    " VALUES ($1,$2,$3,$4,$5,$6,$7,'workbook',$8,$8)"
+                    " ON CONFLICT (org_id, section_id, period_key, row_ref) DO UPDATE SET"
+                    "   position=EXCLUDED.position, data=EXCLUDED.data, source='workbook',"
+                    "   updated_by=EXCLUDED.updated_by, updated_at=now()",
+                    org_id, sec["id"], dept_id, period, str(ref)[:200], pos, data, actor_id)
+                written += 1
+    return {"rows": written, "unknown_sections": sorted(unknown)}
+
+
 async def registers_for(c, dept_id, mode: str, period: str) -> list[dict]:
     secs = await _sections(c, dept_id, mode)
     rows = await c.fetch(

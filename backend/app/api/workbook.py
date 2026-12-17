@@ -29,7 +29,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from app.api.capture import (
     _STATUSES, _TYPES, CapturePayload, CaptureSubtask, CaptureTask, import_capture,
 )
-from app.api.registers import apply_weekly_payload, sync_department_sections, wb_code_of, week_locked
+from app.api.registers import apply_weekly_payload, apply_year_payload, sync_department_sections, wb_code_of, week_locked
 from app.db import rls
 from app.deps import dept_scope, require_role, uuid_or_422
 from app.roles import ADMIN, ELEVATED_ROLES
@@ -270,6 +270,10 @@ async def import_workbook(payload: dict = Body(...),
         # from the catalogue first). A locked week is the submitted record and
         # is not rewritten; the file stays archived either way.
         registers = None
+        if fmt == ANNUAL and dept_id is not None and re.match(r"^\d{4}$", period):
+            wb = wb_code_of(wwf_dept) or code
+            await sync_department_sections(c, actor["org_id"], dept_id, wb)
+            registers = await apply_year_payload(c, actor["org_id"], dept_id, wb, period, payload, actor["id"])
         if fmt == WEEKLY and dept_id is not None and re.match(r"^\d{4}-W\d{2}$", period):
             if await week_locked(c, dept_id, period):
                 registers = {"rows": 0, "unknown_sections": [], "locked": True}

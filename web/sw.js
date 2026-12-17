@@ -9,7 +9,7 @@
    tests/frontend/fixtures/shell-hash.json and fails when the shell changed
    under an unchanged VERSION (regenerate the fixture with
    `node tests/frontend/helpers/shell-hash.js --write`). */
-const VERSION = 'wwf-shell-v3.113.0';
+const VERSION = 'wwf-shell-v3.114.0';
 
 const SHELL = [
   '/',
@@ -37,7 +37,7 @@ const SHELL = [
 // next deploy. `decon` was missing here while live in production for exactly
 // that reason, so tests/frontend/sw-api-routes.test.js now compares the two
 // lists and fails on any drift.
-const API_RE = /^\/(auth|departments|weeks|tasks|sessions|capture|intake|ai|audit|reports|notifications|activity|handoffs|facility|cultivation|decon|waste|approvals|qms|qc|demo|health)(\/|$|\?)/;
+const API_RE = /^\/(auth|departments|weeks|tasks|sessions|capture|intake|ai|audit|reports|notifications|activity|handoffs|facility|cultivation|decon|waste|approvals|qms|qc|demo|workbook|registers|health)(\/|$|\?)/;
 
 self.addEventListener('install', (e) => {
   // cache: 'reload' bypasses the HTTP cache on install. nginx serves js/css

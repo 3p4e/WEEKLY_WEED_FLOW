@@ -104,3 +104,48 @@ test('a locked week is read-only', () => {
   assert.equal(doc.querySelector('button[onclick*="regAddRow"]'), null);
   assert.ok(html.includes('P160012') && html.includes('🔒'));
 });
+
+/* ── Phase 5: the year documents ── */
+function yearState(GF, mode, code = 'qc') {
+  GF.WWF._reg.depts = [{ department_id: 'd1', code, name: 'Quality Control', name_mk: 'Контрола на квалитет' }];
+  GF.WWF._reg.dept = 'd1';
+  GF.WWF._reg.mode = mode;
+  GF.WWF._reg.year = 2026;
+  GF.WWF._reg.calc = {
+    year: 2026, plan_year: 2027,
+    method: { entries: 4, distinct_tasks: 4, completed: 3, weeks_with_entries: 2, first_week: '2026-W50', last_week: '2026-W51', weeks_without_entries: [1, 2] },
+    bytype: [{ type: 'sop', entries: 3, completed: 2, share_pct: 75 }], bymonth: [], devsum: [], gantt: [],
+    sums: { 'plan.budget': { total_mkd: 3830000, total_eur: 62276.42, total_mkd_incl_vat: 4519400, open_lines: 1, eur_rate: 61.5, vat_pct: 18 } },
+    risks: { rr1: 'Висока | High' },
+  };
+  GF.WWF._reg.data = { locked: false, period: '2026', sections: [
+    { id: 'a1', key: 'a_type', kind: 'auto', title: 'Work by type', title_mk: 'Работа по вид', definition: { auto: 'bytype' }, rows: [] },
+    { id: 's1', key: 'roadmap', kind: 'table', title: 'Roadmap', title_mk: 'Патоказ',
+      definition: { fill: 'unfinished', fields: [{ k: 'ms', t: 'Чекор | Milestone' }] }, rows: [] },
+    { id: 's2', key: 'budget', kind: 'table', title: 'Budget', title_mk: 'Буџет',
+      definition: { sum: 'amt', fields: [{ k: 'amt', t: 'Износ | Amount', type: 'amount' }] }, rows: [] },
+    { id: 's3', key: 'risks', kind: 'table', title: 'Risks', title_mk: 'Ризици',
+      definition: { fields: [{ k: 'level', t: 'Ниво | Level', type: 'select', opts: ['Ниска | Low', 'Средна | Medium', 'Висока | High'] }] },
+      rows: [{ id: 'rr1', data: { level: '' } }] },
+  ] };
+}
+
+test('year modes: tabs per department, calculated tables, sums, fill and accept', () => {
+  const { GF, window } = load();
+  yearState(GF, 'plan');
+  const html = GF.views.registers();
+  const doc = new window.DOMParser().parseFromString(html, 'text/html');
+  const tabs = [...doc.querySelectorAll('.reg-modes button')].map(b => b.textContent.trim());
+  assert.deepEqual(tabs, ['Week', 'Annual report 2026', 'Operational report 2026', 'Plan, roadmap, budget 2027']);
+  assert.ok(html.includes('calculated') && html.includes('75 %'));            // bytype, decimal comma
+  assert.ok(html.includes('MKD') && html.includes('EUR') && html.includes('VAT 18%') && html.includes('1 open lines'));
+  assert.ok(doc.querySelector('button[onclick*="regFill(\'unfinished\')"]'));
+  assert.ok(doc.querySelector('button[onclick*="regAcceptPlan"]'));
+  const lvl = doc.querySelector('select[data-reg-k="level"] option[value=""]');
+  assert.ok(lvl.textContent.includes('High') && lvl.textContent.includes('auto'));  // the automatic risk level
+
+  const cu = load();
+  yearState(cu.GF, 'annual', 'cultivation');
+  const cdoc = new cu.window.DOMParser().parseFromString(cu.GF.views.registers(), 'text/html');
+  assert.ok([...cdoc.querySelectorAll('.reg-modes button')].some(b => b.textContent.includes('Cultivation plan')));
+});

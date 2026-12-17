@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import ai, approvals, audit, auth, biosecurity, capture, collab, cultivation, decon, demo, documents, facility, facility_layout, harvest, intake, irrigation, notifications, propagation, qc, qms, registers, reports, signoffs, tasks, trichome, waste, workbook
+from app.api import ai, approvals, audit, auth, biosecurity, capture, collab, cultivation, decon, demo, documents, facility, facility_layout, harvest, intake, irrigation, notifications, propagation, qc, qms, registers, reports, signoffs, tasks, trichome, waste, workbook, yeardocs
 from app.config import docs_kwargs, settings
 from app.db import close_pools, init_pools, tasks_admin_pool, users_admin_pool
 from app.logging_config import configure_logging
@@ -190,6 +190,7 @@ app.include_router(capture.router)
 app.include_router(workbook.router)
 app.include_router(registers.router)
 app.include_router(signoffs.router)
+app.include_router(yeardocs.router)
 app.include_router(intake.router)
 app.include_router(notifications.router)
 app.include_router(facility.router)

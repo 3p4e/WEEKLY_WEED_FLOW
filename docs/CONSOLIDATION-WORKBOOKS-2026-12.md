@@ -218,10 +218,40 @@ data model and need the owner decisions in §7 first.
     reopen after review, and the issue number is immutable. One was partly real:
     concurrent carry is now idempotent. The rest were checked and rejected, with the
     reasons in the PR.
-- **Phase 5: Year documents.**
-  - Annual, Operational and Plan/Roadmap/Budget per department-year, with the automatic
-    calculations, budget totals (MKD/EUR, VAT) and plan acceptance into next year's weeks.
-  - Add the cultivation and drying annual plans.
+- **Phase 5: Year documents (done on this branch, except the plan calculators).**
+  - The annual report, the operational report and the plan / roadmap / budget for the
+    next year are kept per department-year in the same registers as the weeks. The
+    period is the year, and the sections come from the catalogue's annual / ops / plan
+    modes.
+  - Cultivation's and Production's plans (cplan / dplan) are stored the same way.
+  - **Import.** An annual workbook file (`pp-dept-annual/1`) fills them. As for a
+    week, a re-import replaces what the file owns and keeps rows entered in WWF.
+  - **Calculations** (`app/api/yeardocs.py`, `GET /registers/{dept}/{year}/calculated`).
+    WWF computes from its own data what the workbooks compute:
+    - how the figures were calculated;
+    - work by type;
+    - work by month (the month of the ISO week's Thursday);
+    - the status of every weekly register (items / closed / open);
+    - the roadmap by month of the next year;
+    - budget sums (MKD, ≈EUR at the catalogue's rate, incl. VAT, open lines);
+    - the automatic risk level (likelihood × impact: ≥6 High, ≥3 Medium).
+  - **Fill.** The roadmap is filled from the year's unfinished tasks and open issues,
+    and the workload table from the year's figures. The next year's column stays as
+    typed.
+  - **Accepting the plan for the next year.** Each roadmap milestone becomes a planned
+    task in its start week, with a due reminder in its end week. Accepting again
+    updates them (stable `external_ref`), and a completed task is never reopened.
+  - **Web.** The Registers view has Week · Annual · Operational · Plan (and the
+    Cultivation / Drying plan where it applies) with a year picker, the calculated
+    tables, the sums, the fill buttons and "Accept the plan".
+  - **Not yet:** the workbook's cultivation-plan and drying-plan calculators (room
+    schedule, capacity and overlap checks, Production ← Cultivation by batch key) and
+    "projects calculated from the tasks". These sections show a note that they are
+    calculated in the workbook for now.
+  - **Found and fixed while testing through nginx.** `/workbook` and `/registers` were
+    proxied neither by nginx (production and e2e) nor treated as API by the service
+    worker. Every Phase 1–5 call from the app would have answered 405 in production.
+    The guard test `sw-api-routes.test.js` read only `api.js`; it now reads every view.
 - **Phase 6: Executive loop.**
   - Directives and decisions from the executive back to the departments, visible in the
     department's plan.

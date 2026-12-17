@@ -64,12 +64,20 @@ test('every backend prefix nginx proxies is network-first in the service worker'
     'cached cache-first and served stale until the next VERSION bump: ' + missing.join(', '));
 });
 
-/** Every prefix api.js actually requests. */
+/** Every prefix the client actually requests: api.js's methods AND the
+ *  direct GF.API._req calls the views make. The views were missed until
+ *  2026-12-17: the department-workbook views called /workbook and /registers
+ *  with _req, neither was proxied by nginx, and every one of those calls would
+ *  have answered 405 in production — this guard only read api.js. Template
+ *  literals count too (`/registers/${id}/...`). */
 function clientCalledPrefixes() {
-  const apiJs = fs.readFileSync(path.join(WEB, 'gf', 'api.js'), 'utf8');
+  const gf = path.join(WEB, 'gf');
   const called = new Set();
-  for (const m of apiJs.matchAll(/_req\(\s*'(?:GET|POST|PATCH|PUT|DELETE)',\s*'\/([a-z0-9_-]+)/g)) {
-    called.add(m[1]);
+  for (const name of fs.readdirSync(gf).filter(n => n.endsWith('.js'))) {
+    const src = fs.readFileSync(path.join(gf, name), 'utf8');
+    for (const m of src.matchAll(/_req(?:Full)?\(\s*'(?:GET|POST|PATCH|PUT|DELETE)',\s*['`]\/([a-z0-9_-]+)/g)) {
+      called.add(m[1]);
+    }
   }
   assert.ok(called.size >= 15,
     `parsed only ${called.size} called prefixes from api.js — the parser is broken, ` +

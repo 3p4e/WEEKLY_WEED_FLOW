@@ -17,7 +17,21 @@
 (function () {
 const ELEVATED = ['ADMIN', 'OWNER', 'CEO', 'COO', 'QA_MGR', 'QC_MGR', 'PR_MGR', 'WH_MGR', 'SE_MGR',
                   'CU_MGR', 'IR_MGR', 'MU_MGR', 'QP'];
-const st = GF.WWF._reg = GF.WWF._reg || { dept: null, week: null, data: null, depts: null, err: null, busy: false };
+const st = GF.WWF._reg = GF.WWF._reg || { dept: null, week: null, data: null, depts: null, err: null, busy: false,
+                                         mode: 'weekly', year: null, calc: null };
+// Phase 5: the year documents of the workbooks, next to the weekly registers.
+const MODES = [
+  { m: 'weekly', en: 'Week', mk: 'Недела' },
+  { m: 'annual', en: 'Annual report', mk: 'Годишен извештај' },
+  { m: 'ops', en: 'Operational report', mk: 'Оперативен извештај' },
+  { m: 'plan', en: 'Plan, roadmap, budget', mk: 'План, патоказ, буџет', next: true },
+  { m: 'cplan', en: 'Cultivation plan', mk: 'План за одгледување', only: 'cultivation' },
+  { m: 'dplan', en: 'Drying and processing plan', mk: 'План за сушење и обработка', only: 'production' },
+];
+const deptCode = () => { const x = (st.depts || []).find(d => d.department_id === st.dept); return x ? x.code : ''; };
+GF.WWF._regPeriod = () => st.mode === 'weekly' ? st.week : String(st.year);
+GF.WWF.regPickMode = (m) => { st.mode = m; st.data = null; st.calc = null; GF.WWF.regLoad(); };
+GF.WWF.regShiftYear = (d) => { st.year = (st.year || new Date(GF.facilityToday()).getFullYear()) + d; st.data = null; st.calc = null; GF.WWF.regLoad(); };
 
 // 'Македонски | English' -> the half for the current language
 const bi = (s) => {
@@ -66,7 +80,11 @@ GF.WWF.regLoad = async () => {
       st.dept = st.dept || (st.depts[0] && st.depts[0].department_id) || null;
     }
     st.week = st.week || GF.WWF.regCurrentWeek();
-    st.data = st.dept ? await GF.API._req('GET', `/registers/${st.dept}/${st.week}`) : null;
+    st.year = st.year || Number(GF.facilityToday().slice(0, 4));
+    const period = GF.WWF._regPeriod();
+    st.data = st.dept ? await GF.API._req('GET', `/registers/${st.dept}/${period}?mode=${st.mode}`) : null;
+    st.calc = st.dept && st.mode !== 'weekly'
+      ? await GF.API._req('GET', `/registers/${st.dept}/${st.year}/calculated`).catch(() => null) : null;
   } catch (e) {
     st.err = e.message;
   } finally {
@@ -75,13 +93,71 @@ GF.WWF.regLoad = async () => {
   }
 };
 
-GF.WWF.regPickDept = (id) => { st.dept = id; st.data = null; GF.WWF.regLoad(); };
+GF.WWF.regPickDept = (id) => { st.dept = id; st.data = null; st.calc = null; GF.WWF.regLoad(); };
+
+/* calculated sections (the workbook's `auto`), from GET …/calculated */
+const tbl = (heads, rows) => `<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;font-size:12.5px">
+  <tr>${heads.map(h => `<th style="text-align:left;padding:4px 6px;color:var(--ink-2);font-weight:600;border-bottom:1px solid var(--line)">${h}</th>`).join('')}</tr>
+  ${rows.map(r => `<tr>${r.map(c => `<td style="padding:4px 6px;border-bottom:1px solid var(--line)">${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+function autoHtml(sec) {
+  const c = st.calc, key = (sec.definition || {}).auto;
+  if (!c) return `<div style="font-size:12px;color:var(--ink-3)">—</div>`;
+  const e = (v) => GF.esc(String(v == null ? '—' : v));
+  if (key === 'method') {
+    const m = c.method;
+    return `<ul style="margin:4px 0 0 18px;font-size:12.5px">
+      <li>${AL('Task entries', 'Внесени задачи')}: <b>${m.entries}</b> · ${AL('completed', 'завршени')}: <b>${m.completed}</b></li>
+      <li>${AL('Weeks with entries', 'Недели со внесови')}: <b>${m.weeks_with_entries}</b>${m.first_week ? ` (${e(m.first_week)} → ${e(m.last_week)})` : ''}</li>
+      <li>${AL('Weeks without entries', 'Недели без внесови')}: ${m.weeks_without_entries.length ? e(m.weeks_without_entries.join(', ')) : '—'}</li>
+      <li style="color:var(--ink-3)">${AL('Calculated by WWF from the department\'s tasks and weekly registers; not edited by hand.', 'Пресметано од WWF од задачите и неделните регистри на секторот; не се уредува рачно.')}</li></ul>`;
+  }
+  if (key === 'bytype') return tbl([AL('Type', 'Вид'), AL('Entries', 'Внесови'), AL('Completed', 'Завршени'), AL('Share', 'Удел')],
+    c.bytype.map(t => [e(t.type), t.entries, t.completed, `${String(t.share_pct).replace('.', ',')} %`]));
+  if (key === 'bymonth') return tbl([AL('Month', 'Месец'), AL('Entries', 'Внесови'), AL('Completed', 'Завршени'), AL('Ongoing / planned', 'Во тек / планирани'), AL('Blocked', 'Блокирани')],
+    c.bymonth.filter(m => m.entries).map(m => [AL(m.en, m.mk), m.entries, m.completed, m.ongoing_or_planned, m.blocked]));
+  if (key === 'devsum') return tbl([AL('Register', 'Регистар'), AL('Items', 'Ставки'), AL('Closed', 'Затворени'), AL('Open', 'Отворени')],
+    c.devsum.map(d => [e(AL(d.title, d.title_mk || d.title)), d.items, e(d.closed), e(d.open)]));
+  if (key === 'gantt') {
+    const mon = GF.state.lang === 'mk' ? ['Ј','Ф','М','А','М','Ј','Ј','А','С','О','Н','Д'] : ['J','F','M','A','M','J','J','A','S','O','N','D'];
+    return tbl([AL('Milestone', 'Чекор')].concat(mon), c.gantt.map(g => [e(g.milestone)].concat(g.months.map(x => x || ''))));
+  }
+  return `<div style="font-size:12px;color:var(--ink-3)">${AL('Calculated in the department workbook; WWF does not calculate this one yet.', 'Се пресметува во работната книга; WWF сè уште не го пресметува.')}</div>`;
+}
+function sumLine(sec) {
+  const key = `${st.mode}.${sec.key}`, sm = st.calc && st.calc.sums && st.calc.sums[key];
+  if (!sm) return '';
+  const n = (v) => Number(v).toLocaleString('mk-MK', { maximumFractionDigits: 2 });
+  return `<div style="font-size:12.5px;margin-top:6px"><b>${n(sm.total_mkd)} MKD</b> · ≈ ${n(sm.total_eur)} EUR · ${AL('incl. VAT', 'со ДДВ')} ${sm.vat_pct}%: ${n(sm.total_mkd_incl_vat)} MKD${sm.open_lines ? ` · ${sm.open_lines} ${AL('open lines', 'отворени ставки')}` : ''}</div>`;
+}
+GF.WWF.regFill = async (kind) => {
+  try {
+    const r = await GF.API._req('POST', `/registers/${st.dept}/${st.year}/fill/${kind}`);
+    GF.toast(kind === 'workload' ? AL(`${r.rows} rows filled`, `${r.rows} редови пополнети`)
+                                 : AL(`${r.added} rows added`, `${r.added} редови додадени`), 'success');
+    GF.WWF.regLoad();
+  } catch (e) { GF.toast(e.message, 'error'); }
+};
+GF.WWF.regAcceptPlan = async () => {
+  if (!confirm(AL(`Accept the plan for ${st.year + 1}? Each roadmap milestone becomes a planned task in the week it starts, with a reminder in the week it is due. Accepting again updates them.`,
+                  `Да се прифати планот за ${st.year + 1}? Секој чекор од патоказот станува планирана задача во неделата кога почнува, со потсетник во неделата кога е рокот. Повторно прифаќање ги ажурира.`))) return;
+  try {
+    const r = await GF.API._req('POST', `/registers/${st.dept}/${st.year}/accept-plan`);
+    GF.toast(AL(`Plan ${r.plan_year}: ${r.created} tasks created, ${r.updated} updated${r.skipped.length ? `, ${r.skipped.length} rows skipped (no start date)` : ''}`,
+                `План ${r.plan_year}: ${r.created} нови задачи, ${r.updated} ажурирани${r.skipped.length ? `, ${r.skipped.length} редови прескокнати (без почеток)` : ''}`), 'success');
+    if (GF.WWF.loadAndRender) GF.WWF.loadAndRender();
+  } catch (e) { GF.toast(e.message, 'error'); }
+};
 
 const inSt = 'font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--ink);width:100%;box-sizing:border-box;min-width:90px';
 
 function cell(sec, row, f, ro) {
   const v = (row && row.data && row.data[f.k] != null) ? String(row.data[f.k]) : '';
   if (f.k === 'no' && (sec.definition || {}).num) ro = true;     // the number is given by the system
+  if (f.k === 'level' && !v && row && st.calc && st.calc.risks && st.calc.risks[row.id]) {
+    const auto = bi(st.calc.risks[row.id]);
+    if (ro) return `<td style="padding:4px 6px;font-size:12.5px;color:var(--ink-3)">${GF.esc(auto)} (${AL('auto', 'авто')})</td>`;
+    f = Object.assign({}, f, { _auto: auto });
+  }
   if (ro) return `<td style="padding:4px 6px;font-size:12.5px;white-space:pre-wrap;vertical-align:top">${GF.esc(bi(v) || v || '')}</td>`;
   const id = `data-reg-row="${row ? row.id : ''}" data-reg-sec="${sec.id}" data-reg-k="${GF.esc(f.k)}"`;
   const on = `onchange="GF.WWF.regSaveCell(this)"`;
@@ -89,7 +165,7 @@ function cell(sec, row, f, ro) {
   if (f.type === 'select') {
     const opts = (f.opts || []).map(o => `<option value="${GF.esc(o)}"${o === v ? ' selected' : ''}>${GF.esc(bi(o))}</option>`).join('');
     const extra = v && !(f.opts || []).includes(v) ? `<option value="${GF.esc(v)}" selected>${GF.esc(v)}</option>` : '';
-    input = `<select ${id} ${on} style="${inSt}"><option value=""></option>${opts}${extra}</select>`;
+    input = `<select ${id} ${on} style="${inSt}"><option value="">${f._auto ? GF.esc(f._auto) + ' (' + AL('auto', 'авто') + ')' : ''}</option>${opts}${extra}</select>`;
   } else if (f.type === 'textarea' || f.type === 'log') {      // log: dated progress notes
     input = `<textarea ${id} ${on} rows="2" style="${inSt};resize:vertical">${GF.esc(v)}</textarea>`;
   } else {
@@ -131,7 +207,7 @@ function sectionHtml(sec, ro) {
   return `<div class="reg-sec" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface)">
     ${title}${help}${lists}
     <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><thead><tr>${ths}${ro ? '' : '<th></th>'}</tr></thead>
-    <tbody>${trs || `<tr><td colspan="${fields.length + 1}" style="font-size:12px;color:var(--ink-3);padding:6px">${AL('No entries this week', 'Нема внесови оваа недела')}</td></tr>`}</tbody></table></div>
+    <tbody>${trs || `<tr><td colspan="${fields.length + 1}" style="font-size:12px;color:var(--ink-3);padding:6px">${st.mode === 'weekly' ? AL('No entries this week', 'Нема внесови оваа недела') : AL('No entries yet', 'Сè уште нема внесови')}</td></tr>`}</tbody></table></div>
   </div>`;
 }
 
@@ -144,21 +220,43 @@ GF.views.registers = function () {
       <h2 style="margin:0;font-size:19px;font-weight:800;color:var(--ink)">${AL('Department registers', 'Регистри на секторот')}</h2>
       <div style="flex:1"></div>
       <select onchange="GF.WWF.regPickDept(this.value)" style="${inSt};width:auto">${deptOpts}</select>
+      ${st.mode === 'weekly' ? `
       <button class="btn btn-sm" onclick="GF.WWF.regShiftWeek(-1)">‹</button>
       <b style="font-size:13px;min-width:78px;text-align:center">${GF.esc(st.week || '')}</b>
       <button class="btn btn-sm" onclick="GF.WWF.regShiftWeek(1)">›</button>
-      <button class="btn btn-sm" onclick="GF.WWF._reg.week=null;GF.WWF.regLoad()">${AL('This week', 'Оваа недела')}</button>
-      ${d && !d.locked ? `<button class="btn btn-sm" title="${AL('The open issues, deviations and other open rows of last week come into this week, with their numbers', 'Отворените проблеми, отстапувања и другите отворени редови од минатата недела доаѓаат во оваа недела, со своите броеви')}" onclick="GF.WWF.regCarry()">↪ ${AL('Bring open rows from last week', 'Пренеси ги отворените редови од минатата недела')}</button>` : ''}
+      <button class="btn btn-sm" onclick="GF.WWF._reg.week=null;GF.WWF.regLoad()">${AL('This week', 'Оваа недела')}</button>` : `
+      <button class="btn btn-sm" onclick="GF.WWF.regShiftYear(-1)">‹</button>
+      <b style="font-size:13px;min-width:48px;text-align:center">${GF.esc(String(st.year || ''))}</b>
+      <button class="btn btn-sm" onclick="GF.WWF.regShiftYear(1)">›</button>`}
+      ${st.mode === 'weekly' && d && !d.locked ? `<button class="btn btn-sm" title="${AL('The open issues, deviations and other open rows of last week come into this week, with their numbers', 'Отворените проблеми, отстапувања и другите отворени редови од минатата недела доаѓаат во оваа недела, со своите броеви')}" onclick="GF.WWF.regCarry()">↪ ${AL('Bring open rows from last week', 'Пренеси ги отворените редови од минатата недела')}</button>` : ''}
+    </div>
+    <div class="reg-modes" style="display:flex;gap:6px;flex-wrap:wrap;margin:0 4px 10px">
+      ${MODES.filter(x => !x.only || x.only === deptCode()).map(x => `<button class="btn btn-sm${st.mode === x.m ? ' btn-primary' : ''}" onclick="GF.WWF.regPickMode('${x.m}')">${AL(x.en, x.mk)}${x.m === 'weekly' ? '' : ' ' + ((st.year || 0) + (x.next ? 1 : 0))}</button>`).join('')}
     </div>`;
   if (st.err) return `<div style="padding:4px 2px 40px">${head}<div style="color:#E5484D;font-size:13px">${GF.esc(st.err)}</div></div>`;
   if (!d) return `<div style="padding:4px 2px 40px">${head}<div style="color:var(--ink-3);font-size:13px">${st.busy ? AL('Loading…', 'Се вчитува…') : (st.depts && !st.depts.length ? AL('No department of this organisation has its workbook registers yet — an administrator syncs them.', 'Ниту еден сектор сè уште нема регистри — администраторот ги синхронизира.') : '')}</div></div>`;
   const ro = !!d.locked;
-  const note = ro
+  const note = st.mode !== 'weekly'
+    ? `<div style="font-size:12px;color:var(--ink-3);margin:0 4px 8px">${AL('The year documents of the department workbook. Calculated sections come from WWF\'s own data; the annual workbook file fills the rest, and rows entered here stay.', 'Годишните документи од работната книга. Пресметаните делови доаѓаат од податоците во WWF; годишната датотека го пополнува останатото, а редовите внесени тука остануваат.')}</div>`
+    : ro
     ? `<div style="font-size:12.5px;color:var(--ink-2);margin:0 4px 8px">🔒 ${AL('This week\'s report is locked — the registers are the submitted record.', 'Извештајот за оваа недела е заклучен — регистрите се поднесениот запис.')}</div>`
     : `<div style="font-size:12px;color:var(--ink-3);margin:0 4px 8px">${AL('Each change saves on its own. Rows imported from the department workbook are replaced when a newer workbook file for this week is imported; rows entered here stay.', 'Секоја промена се зачувува сама. Редовите од работната книга се заменуваат при увоз на понова датотека за неделата; редовите внесени тука остануваат.')}</div>`;
-  const sections = d.sections.filter(s => s.kind !== 'auto');
+  const yearMode = st.mode !== 'weekly';
+  const sections = d.sections.filter(s => yearMode || s.kind !== 'auto');
+  const extras = (sec) => {
+    const def = sec.definition || {};
+    let x = sumLine(sec);
+    if (def.fill === 'unfinished') x += `<button class="btn btn-sm" style="margin-top:6px" onclick="GF.WWF.regFill('unfinished')">⤓ ${AL(`Add the unfinished tasks and open issues of ${st.year}`, `Додај ги незавршените задачи и отворените проблеми од ${st.year}`)}</button>`;
+    if (def.fill === 'workload') x += `<button class="btn btn-sm" style="margin-top:6px" onclick="GF.WWF.regFill('workload')">⤓ ${AL(`Fill ${st.year} from the year's data`, `Пополни ${st.year} од податоците за годината`)}</button>`;
+    if (st.mode === 'plan' && sec.key === 'roadmap') x += ` <button class="btn btn-sm btn-primary" style="margin-top:6px" onclick="GF.WWF.regAcceptPlan()">✔ ${AL(`Accept the plan for ${st.year + 1}`, `Прифати го планот за ${st.year + 1}`)}</button>`;
+    return x;
+  };
+  const render1 = (sec) => sec.kind === 'auto'
+    ? `<div class="reg-sec" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface)">
+         <b style="font-size:13.5px">${GF.esc(AL(sec.title, sec.title_mk || sec.title))}</b> <span style="font-size:11px;color:var(--ink-3)">${AL('calculated', 'пресметано')}</span>${autoHtml(sec)}</div>`
+    : sectionHtml(sec, ro).replace(/<\/div>\s*$/, extras(sec) + '</div>');
   return `<div id="registers-view" style="padding:4px 2px 40px">${head}${note}
-    ${sections.length ? sections.map(s => sectionHtml(s, ro)).join('') : `<div style="color:var(--ink-3);font-size:13px">${AL('This department has no registers yet.', 'Овој сектор сè уште нема регистри.')}</div>`}
+    ${sections.length ? sections.map(render1).join('') : `<div style="color:var(--ink-3);font-size:13px">${AL('This department has no registers yet.', 'Овој сектор сè уште нема регистри.')}</div>`}
   </div>`;
 };
 
@@ -191,7 +289,7 @@ GF.WWF.regCarry = async () => {
 
 GF.WWF.regAddRow = async (secId) => {
   try {
-    await GF.API._req('POST', '/registers/rows', { section_id: secId, period: st.week, data: {} });
+    await GF.API._req('POST', '/registers/rows', { section_id: secId, period: GF.WWF._regPeriod(), data: {} });
     GF.WWF.regLoad();
   } catch (e) { GF.toast(e.message, 'error'); }
 };
