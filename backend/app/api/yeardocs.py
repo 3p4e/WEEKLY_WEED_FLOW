@@ -222,8 +222,9 @@ async def calculate(c, dept, y: int) -> dict:
     risks = {r["id"]: risk_level((r["data"] or {}).get("lik"), (r["data"] or {}).get("imp"))
              for r in plan_rows[("plan", "risks")] if not str((r["data"] or {}).get("level") or "").strip()}
 
+    from app.api.plans import plan_calc          # Cultivation's and Production's plan calculators
     return {"year": y, "plan_year": y + 1, "method": method, "bytype": bytype, "bymonth": bymonth,
-            "devsum": devsum, "gantt": gantt, "sums": sums, "risks": risks}
+            "devsum": devsum, "gantt": gantt, "sums": sums, "risks": risks, "plan": await plan_calc(c, dept, y)}
 
 
 @router.get("/{department_id}/{year}/calculated")

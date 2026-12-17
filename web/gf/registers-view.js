@@ -85,6 +85,8 @@ GF.WWF.regLoad = async () => {
     st.data = st.dept ? await GF.API._req('GET', `/registers/${st.dept}/${period}?mode=${st.mode}`) : null;
     st.calc = st.dept && st.mode !== 'weekly'
       ? await GF.API._req('GET', `/registers/${st.dept}/${st.year}/calculated`).catch(() => null) : null;
+    const weekPlan = st.mode === 'weekly' && st.data && st.data.sections.some(s => ['cp_week', 'dp_week'].includes((s.definition || {}).auto));
+    st.planWeek = weekPlan ? await GF.API._req('GET', `/registers/${st.dept}/${st.week}/plan-week`).catch(() => null) : null;
   } catch (e) {
     st.err = e.message;
   } finally {
@@ -101,6 +103,8 @@ const tbl = (heads, rows) => `<div style="overflow-x:auto"><table style="border-
   ${rows.map(r => `<tr>${r.map(c => `<td style="padding:4px 6px;border-bottom:1px solid var(--line)">${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
 function autoHtml(sec) {
   const c = st.calc, key = (sec.definition || {}).auto;
+  const plan = GF.WWF.planAutoHtml ? GF.WWF.planAutoHtml(key, c, st.planWeek) : null;   // Cultivation / Production plans
+  if (plan != null) return plan;
   if (!c) return `<div style="font-size:12px;color:var(--ink-3)">—</div>`;
   const e = (v) => GF.esc(String(v == null ? '—' : v));
   if (key === 'method') {
@@ -250,11 +254,12 @@ GF.views.registers = function () {
     ? `<div style="font-size:12.5px;color:var(--ink-2);margin:0 4px 8px">🔒 ${AL('This week\'s report is locked — the registers are the submitted record.', 'Извештајот за оваа недела е заклучен — регистрите се поднесениот запис.')}</div>`
     : `<div style="font-size:12px;color:var(--ink-3);margin:0 4px 8px">${AL('Each change saves on its own. Rows imported from the department workbook are replaced when a newer workbook file for this week is imported; rows entered here stay.', 'Секоја промена се зачувува сама. Редовите од работната книга се заменуваат при увоз на понова датотека за неделата; редовите внесени тука остануваат.')}</div>`;
   const yearMode = st.mode !== 'weekly';
-  const sections = d.sections.filter(s => yearMode || s.kind !== 'auto');
+  const sections = d.sections.filter(s => yearMode || s.kind !== 'auto' || ['cp_week', 'dp_week'].includes((s.definition || {}).auto));
   const extras = (sec) => {
     const def = sec.definition || {};
     let x = sumLine(sec);
     if (def.fill === 'unfinished') x += `<button class="btn btn-sm" style="margin-top:6px" onclick="GF.WWF.regFill('unfinished')">⤓ ${AL(`Add the unfinished tasks and open issues of ${st.year}`, `Додај ги незавршените задачи и отворените проблеми од ${st.year}`)}</button>`;
+    if (GF.WWF.planFillButton) x += GF.WWF.planFillButton(def.fill);   // the plan's rooms, build and harvests
     if (def.fill === 'workload') x += `<button class="btn btn-sm" style="margin-top:6px" onclick="GF.WWF.regFill('workload')">⤓ ${AL(`Fill ${st.year} from the year's data`, `Пополни ${st.year} од податоците за годината`)}</button>`;
     if (st.mode === 'plan' && sec.key === 'directions') x += `<button class="btn btn-sm" style="margin-top:6px" onclick="GF.WWF.regLoadDirections()">⬇ ${AL('Load the directions and decisions from management', 'Вчитај ги насоките и одлуките од управата')}</button>`;
     if (st.mode === 'plan' && sec.key === 'roadmap') x += ` <button class="btn btn-sm btn-primary" style="margin-top:6px" onclick="GF.WWF.regAcceptPlan()">✔ ${AL(`Accept the plan for ${st.year + 1}`, `Прифати го планот за ${st.year + 1}`)}</button>`;

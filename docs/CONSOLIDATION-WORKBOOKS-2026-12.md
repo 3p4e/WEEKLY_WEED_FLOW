@@ -218,7 +218,7 @@ data model and need the owner decisions in §7 first.
     reopen after review, and the issue number is immutable. One was partly real:
     concurrent carry is now idempotent. The rest were checked and rejected, with the
     reasons in the PR.
-- **Phase 5: Year documents (done on this branch, except the plan calculators).**
+- **Phase 5: Year documents (done on this branch; the plan calculators followed after Phase 7).**
   - The annual report, the operational report and the plan / roadmap / budget for the
     next year are kept per department-year in the same registers as the weeks. The
     period is the year, and the sections come from the catalogue's annual / ops / plan
@@ -244,10 +244,63 @@ data model and need the owner decisions in §7 first.
   - **Web.** The Registers view has Week · Annual · Operational · Plan (and the
     Cultivation / Drying plan where it applies) with a year picker, the calculated
     tables, the sums, the fill buttons and "Accept the plan".
-  - **Not yet:** the workbook's cultivation-plan and drying-plan calculators (room
-    schedule, capacity and overlap checks, Production ← Cultivation by batch key) and
-    "projects calculated from the tasks". These sections show a note that they are
-    calculated in the workbook for now.
+  - **Plan calculators (done after Phase 7, 17.12.2026).** The calculators of the
+    Cultivation and Production workbooks now run in WWF:
+    - **Ported, not rewritten.** The workbook's `cultivation_plan.js` and
+      `production_plan.js` are in `backend/app/plans/`: the cultivation build
+      (`cpBuild`), the drying build (`dpBuild`), the loading of Cultivation's
+      harvests, and the gantt, month, check, year and week tables.
+    - **Checked against the workbook itself.** Ten scenarios were run through the
+      workbook's own JavaScript in node and through the port. Every build, gantt,
+      month table, check and week list is the same. The workbook's outputs are kept
+      as golden fixtures (`tests/fixtures/plans`, `test_plan_ports.py`), so CI keeps
+      the port equal to the workbook.
+    - **Fills.** Rooms from the premises layout; "Build the annual plan"; "Load the
+      harvests from the Cultivation plan"; "Build the plan".
+    - **Rebuilds.** A rebuild keeps each slot's key, row id and number. Batches that
+      are under way, harvested, cancelled or changed by hand stay as they are. The
+      batch key, signature and cultivation reference are hidden row fields that a
+      person's edit keeps.
+    - **Differences from the workbook, on purpose:**
+      - The plan year is the year the registers are opened on.
+      - Last year's batches are read as context, so a room still taken over New
+        Year is respected, but they are never rewritten.
+      - Production reads Cultivation's batches from the database by the stable batch
+        key instead of a file. The "older file" question does not arise, and what a
+        load changed is returned to the person and listed by the check.
+    - **Not carried over.**
+      - The SVG room maps; the gantt and the check show the same plan.
+      - "Add this week's steps as tasks" (`cweek` / `dweek`). This week's steps are
+        shown in the weekly registers; turning them into WWF tasks is still to do.
+    - **Delegation (NVIDIA NIM).**
+      - `qwen/qwen4-35b-a3b` drafted both ports. The differential run found and
+        fixed:
+        - in the cultivation port, 8 defects: a missing import, the stagger
+          rounding the flowering days before averaging (the workbook does not),
+          Python's half-to-even rounding instead of `Math.round`, batch numbers
+          and kg written as `10.0` / `6.0`, a signature serialised with different
+          spacing (every calculated batch would have looked hand-edited), the
+          check's sort order, a straight-quote text, and a number type;
+        - in the drying port, 10 defects: a gantt week loop that never ended, a
+          missing import, a Python 3.11 f-string error, a bilingual join that
+          mixed the halves, a label prefix, rounding, and number formatting in
+          rows, texts and tables.
+      - `nvidia/nemotron-3.5-lightning-30b-a3b` drafted the screen renderer. It was
+        not usable (DOM nodes instead of HTML, gantt cells indexed by week number,
+        an undefined function, one-row week table, Macedonian typos) and was
+        rewritten by hand.
+      - `qwen/qwen4-35b-a3b` reviewed the integration. Its 4 findings were checked
+        and rejected:
+        - toast XSS: `GF.toast` escapes;
+        - cross-department read: the documented Production ← Cultivation handoff,
+          same organisation, Production's scope checked;
+        - an empty week for other departments;
+        - empty rules: the calculators answer with the "data missing" list, which
+          a test covers.
+    - **Tests.** `test_plan_ports.py` (10 golden scenarios), `test_plans.py` (3:
+      build and stable rebuild with a hand-edited batch, Production following
+      Cultivation by key including a moved harvest, scope and departments without
+      a plan), `plan-calc.test.js` (3).
   - **Found and fixed while testing through nginx.** `/workbook` and `/registers` were
     proxied neither by nginx (production and e2e) nor treated as API by the service
     worker. Every Phase 1–5 call from the app would have answered 405 in production.

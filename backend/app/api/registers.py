@@ -197,6 +197,17 @@ def wb_code_of(wwf_code: str | None) -> str | None:
 
 # ── row validation (rows entered in WWF) ─────────────────────────────────────
 
+# Hidden fields the plan calculators keep on a row (app.api.plans): the stable
+# key of a cultivation batch and the signature of its calculated values, the
+# cultivation reference of a drying batch or harvest. Not typed by a person;
+# a row edit keeps them like the row number.
+PLAN_FIELDS = {"c_batches": ("key", "gen", "wait"), "d_batches": ("cref", "froom"), "d_harvest": ("cref",)}
+
+
+def system_fields(section) -> tuple[str, ...]:
+    return ("no", "carried_from") + PLAN_FIELDS.get(section["section_key"], ())
+
+
 def _fields(section) -> dict[str, dict]:
     if section["kind"] == "text":
         return {"text": {"k": "text", "type": "textarea"}}
@@ -204,6 +215,8 @@ def _fields(section) -> dict[str, dict]:
     if (section["definition"] or {}).get("num"):
         out.setdefault("no", {"k": "no", "type": "text"})      # the row number (И-n), assigned here
     out.setdefault("carried_from", {"k": "carried_from", "type": "text"})   # set by carry-over
+    for k in PLAN_FIELDS.get(section["section_key"], ()):
+        out.setdefault(k, {"k": k, "type": "text"})
     return out
 
 
@@ -548,7 +561,7 @@ async def update_row(row_id: str, body: RowPatch, actor: dict = Depends(require_
         await _refuse_locked(c, s, r["period_key"])
         data = validate_row(s, body.data) if body.data is not None else r["data"]
         # system fields keep their value: a row's number and carry origin are not edited
-        for k in ("no", "carried_from"):
+        for k in system_fields(s):
             if k in (r["data"] or {}):
                 data[k] = r["data"][k]
             else:

@@ -37,7 +37,7 @@ from pydantic import BaseModel, Field
 
 from app.api.ai import _letta_message, normalize_ai_reply
 from app.api.registers import (MODES, _department, _fields, _refuse_locked, check_period,
-                               next_number, split_bi, validate_row, week_locked)
+                               next_number, split_bi, system_fields, validate_row, week_locked)
 from app.db import rls
 from app.deps import dept_scope, require_role, uuid_or_422
 from app.roles import ELEVATED_ROLES
@@ -202,7 +202,7 @@ def writable_places(sections) -> dict:
         d = s["definition"] or {}
         if s["kind"] == "auto" or d.get("noagent") or d.get("decision"):
             continue
-        fields = {k: f for k, f in _fields(s).items() if k not in SYSTEM_FIELDS}
+        fields = {k: f for k, f in _fields(s).items() if k not in system_fields(s)}
         out[s["section_key"]] = {
             "section": s, "fields": fields,
             "decision": {k for k, f in fields.items() if f.get("decision")},
@@ -412,7 +412,7 @@ async def apply(proposal_id: str, body: ApplyIn = Body(...),
                 done.append({"index": i, "op": "delete", "row_id": str(r["id"]), "before": before})
                 continue
             data = {**(r["data"] or {}), **validate_row(s, fields)}
-            for k in SYSTEM_FIELDS:                     # a row's number and carry origin stay
+            for k in system_fields(s):                  # a row's number, carry origin and plan keys stay
                 if k in (r["data"] or {}):
                     data[k] = r["data"][k]
             row = await c.fetchrow(
