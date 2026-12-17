@@ -32,7 +32,7 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.api.registers import _department, catalogue, check_period, wb_code_of
+from app.api.registers import _department, catalogue, check_period, wb_code_of, week_locked
 from app.db import rls
 from app.deps import require_role
 from app.plans import cultivation_plan as cp
@@ -356,6 +356,9 @@ async def fill_week_steps(
 
     async with rls(actor) as c:
         dept = await _department(c, actor, department_id)
+        if await week_locked(c, dept["id"], check_period("weekly", period)):
+            # the workbook refuses too: a locked week is the submitted record
+            raise HTTPException(409, "This week's report is locked — it is the submitted record")
         events = await week_events(c, dept, monday)
         if events is None:
             raise HTTPException(409, "this department has no annual plan")

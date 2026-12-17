@@ -201,3 +201,14 @@ async def test_this_weeks_steps_become_tasks(client, admin_headers, org):
     assert (await tasks_admin_pool().fetchrow("SELECT week_start FROM tasks WHERE id=$1", t["id"]))["week_start"] == moved
 
     assert (await client.post(f"/registers/{depts['qc']}/{week}/fill/week-steps", headers=h)).status_code == 409
+
+
+async def test_week_steps_refuse_a_locked_week(client, admin_headers, org, monkeypatch):
+    import app.api.plans as plans
+
+    async def locked(c, dept_id, period):
+        return True
+    depts = await _setup(client, admin_headers)
+    monkeypatch.setattr(plans, "week_locked", locked)
+    r = await client.post(f"/registers/{depts['cultivation']}/2027-W02/fill/week-steps", headers=admin_headers)
+    assert r.status_code == 409 and "locked" in r.text
