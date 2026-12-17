@@ -1,5 +1,9 @@
 // @ts-check
-// QMS Studio federation (unification Phase 1): the rail gains a QMS Studio
+// QMS Studio federation (unification Phase 1) — THE BUILDER IS HIDDEN since
+// 17.12.2026 (owner decision): the QC module keeps its LIMS screens, grouped by
+// task, and offers no Document Studio. The original assertions are kept below
+// as test.skip so the builder can be brought back by deleting the skip and the
+// 'hidden' test. Original note (unification Phase 1): the rail gains a QMS Studio
 // zone for elevated roles, holding Document Studio (DocEngine-backed) and the
 // QC LIMS views. The legacy SOP Registry and Knowledge Search views — stubs
 // that only ever printed "retired" after qms-api was withdrawn platform-wide —
@@ -17,7 +21,22 @@ test.beforeAll(() => {
   creds = seedOrg();
 });
 
-test('QMS Studio zone: rail group, Document Studio, graceful unavailable state', async ({ page }) => {
+test('QC module: rail grouped by task, the QMS builder is hidden', async ({ page }) => {
+  await login(page, creds.username, creds.password);
+  await gotoModule(page, 'qc');
+  const groups = await page.locator('#nav .nav-group').allInnerTexts();
+  expect(groups.map((g) => g.trim().toLowerCase())).toEqual(
+    ['release & certificates', 'samples & testing', 'specifications', 'traceability', 'system']);
+  await expect(page.locator('.nav-group', { hasText: 'QMS Studio' })).toHaveCount(0);
+  await expect(page.locator('[data-nav="qmsstudio"]')).toHaveCount(0);
+  for (const k of ['qccoa', 'qcsample', 'qcspec', 'qcgenealogy']) await expect(page.locator(`[data-nav="${k}"]`)).toBeVisible();
+  // a stale view key cannot reach it either
+  await page.evaluate(() => window['GF'].setView('qmsstudio'));
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window['GF'].state.view)).not.toBe('qmsstudio');
+});
+
+test.skip('QMS Studio zone: rail group, Document Studio, graceful unavailable state', async ({ page }) => {
   await login(page, creds.username, creds.password);
 
   await test.step('the rail shows the QMS Studio group, without the retired views', async () => {

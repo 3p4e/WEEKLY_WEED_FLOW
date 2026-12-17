@@ -170,9 +170,11 @@ GF.render = {
     // so operators never see an empty group label.
     const role = (GF.API && GF.API.user || {}).role;
     const activeModule = (GF.state && GF.state.module) || 'tasks';
+    // The QMS Studio group label is gone with the QMS builder (hidden by owner
+    // decision, 17.12.2026): the QC views still register against this anchor,
+    // and GF.layoutNav gives them their own groups.
     const qmsGroup = activeModule === 'qc' && role && role !== 'USER'
-      ? `<div class="nav-group">${AL('QMS Studio', 'QMS Студио')}</div>
-         <div data-nav="qms-end" style="display:none"></div>` : '';
+      ? `<div data-nav="qms-end" style="display:none"></div>` : '';
     // THE FLOOR GROUP. Facility, Cultivation, Harvest and Irrigation register
     // themselves through _registerFullPageView({insertBefore:'mywork'}). When
     // the task module is not the active one, 'mywork' is not rendered, the
@@ -201,7 +203,7 @@ GF.render = {
     // heading with no rows under it. The prune runs in a microtask, after the
     // whole patch chain has finished inserting, and drops any group label that
     // ended up with no nav item beneath it.
-    queueMicrotask(() => GF.pruneNavGroups());
+    queueMicrotask(() => { if (GF.layoutNav) GF.layoutNav(); GF.pruneNavGroups(); });
     GF.syncModuleBtn && GF.syncModuleBtn();
 
     GF.$('side-label').textContent = GF.t('departments');

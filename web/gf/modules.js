@@ -28,15 +28,44 @@ GF.MODULES = [
     // keeps it off the operator rail.
     keys: ['depthome','mywork','board','timeline','calendar','myday','team',
            'coord','approvals','dash','report','registers','signoffs','inbox','search','import','intake'],
+    // The rail, by what the person is doing (GF.layoutNav): work first, then
+    // the manager's own jobs, then records, then capture. Items a role may not
+    // open are not there, so an operator sees one short group.
+    groups: [
+      { id: 'work', label: () => _AL('Work', 'Работа'),
+        keys: ['search', 'depthome', 'myday', 'mywork', 'board', 'timeline', 'calendar'] },
+      { id: 'approve', label: () => _AL('Team & approvals', 'Тим и одобрувања'),
+        keys: ['approvals', 'signoffs', 'coord', 'team'] },
+      { id: 'records', label: () => _AL('Reports & records', 'Извештаи и записи'),
+        keys: ['report', 'registers', 'dash'] },
+      { id: 'capture', label: () => _AL('Add data', 'Додавање податоци'),
+        keys: ['intake', 'import'] },
+    ],
   },
   {
     id: 'qc', icon: 'flask',
-    label: () => _AL('QC & QMS', 'КК и QMS'),
-    desc:  () => _AL('Quality control, samples, QMS documents', 'Контрола на квалитет, примероци, QMS документи'),
+    label: () => _AL('Quality Control', 'Контрола на квалитет'),
+    desc:  () => _AL('Samples, specifications, certificates, traceability', 'Примероци, спецификации, сертификати, следливост'),
     roles: ['QC_MGR', 'QA_MGR', 'QP'],
     defaultView: () => 'qccoa',
+    // The QMS builder ('qmsstudio', the DocEngine wizard) is deliberately NOT
+    // listed: it is hidden by owner decision (17.12.2026) until it is taken up
+    // again. A key that is in no module fails closed (keyVisibleNow), so the
+    // rail, the command palette and search never offer it and a stale
+    // gf_view of it is bounced. Its view and API stay in the tree.
     keys: ['qccoa','qcregister','qcsample','qclab','qcspec','qcpotency','qcleaves',
-           'qccustody','qcecoa','qcoos','qcgenealogy','qmsstudio'],
+           'qccustody','qcecoa','qcoos','qcgenealogy'],
+    groups: [
+      { id: 'release', label: () => _AL('Release & certificates', 'Ослободување и сертификати'),
+        keys: ['qccoa', 'qcregister'] },
+      // eCoA intake is where laboratory results come IN: it sits with testing
+      { id: 'testing', label: () => _AL('Samples & testing', 'Примероци и испитувања'),
+        keys: ['qcsample', 'qcecoa', 'qclab', 'qcleaves', 'qcoos'] },
+      { id: 'specs', label: () => _AL('Specifications', 'Спецификации'),
+        keys: ['qcspec', 'qcpotency'] },
+      { id: 'trace', label: () => _AL('Traceability', 'Следливост'),
+        keys: ['qcgenealogy', 'qccustody'] },
+    ],
   },
   {
     id: 'cultivation', icon: 'leaf',
@@ -49,6 +78,12 @@ GF.MODULES = [
     roles: ['CU_MGR', 'PR_MGR', 'IR_MGR', 'WH_MGR', 'MU_MGR', 'QA_MGR'],
     defaultView: () => 'cultivation',
     keys: ['cultivation', 'facility', 'harvest', 'irrigation'],
+    // In the order the crop moves: grow, feed, harvest; the rooms apart.
+    groups: [
+      { id: 'grow', label: () => _AL('Grow & harvest', 'Одгледување и жетва'),
+        keys: ['cultivation', 'irrigation', 'harvest'] },
+      { id: 'premises', label: () => _AL('Premises', 'Објект'), keys: ['facility'] },
+    ],
   },
   {
     id: 'biosecurity', icon: 'shield',
@@ -61,6 +96,9 @@ GF.MODULES = [
     roles: ['CU_MGR', 'PR_MGR', 'QA_MGR', 'SE_MGR'],
     defaultView: () => 'decon',
     keys: ['decon', 'waste'],
+    groups: [
+      { id: 'bio', label: () => _AL('Biosecurity', 'Биобезбедност'), keys: ['decon', 'waste'] },
+    ],
   },
   {
     id: 'audit', icon: 'clipboard-check',
@@ -69,6 +107,9 @@ GF.MODULES = [
     roles: ['QA_MGR', 'QC_MGR', 'QP'],
     defaultView: () => 'audit',
     keys: ['audit', 'auditprep'],
+    groups: [
+      { id: 'audit', label: () => _AL('Audit', 'Ревизија'), keys: ['audit', 'auditprep'] },
+    ],
   },
   {
     id: 'analytics', icon: 'bar-chart',
@@ -77,8 +118,15 @@ GF.MODULES = [
     roles: GF.ELEVATED_MODULE_ROLES.slice(),
     defaultView: () => 'analytics',
     keys: ['analytics', 'execreport', 'decisions', 'workload', 'exec'],
+    groups: [
+      { id: 'insight', label: () => _AL('Overview & decisions', 'Преглед и одлуки'),
+        keys: ['exec', 'analytics', 'workload', 'execreport', 'decisions'] },
+    ],
   },
 ];
+
+// The group every module ends with: the person's own utilities.
+GF.NAV_SYSTEM = { id: 'system', label: () => _AL('System', 'Систем'), keys: ['inbox'] };
 
 // key → owning module id lookup, built once at load.
 GF.MODULE_OF_KEY = (() => {
@@ -86,6 +134,36 @@ GF.MODULE_OF_KEY = (() => {
   GF.MODULES.forEach(mod => mod.keys.forEach(k => { m[k] = mod.id; }));
   return m;
 })();
+
+/* GF.layoutNav — the rail's order, from the module's own `groups`.
+   The views put themselves into the rail one by one (_registerFullPageView
+   inserts before an anchor), which left the order to script load order and
+   gave every module the label of whichever group sat above it ("Floor" over
+   Audit, "QMS Studio" over eleven QC screens, nine unrelated items under
+   "Management"). After the whole patch chain has run, this takes the items
+   that are in the rail and lays them out as the module declares: its groups
+   in order, then System. An item no group claims is not dropped; it goes
+   under "More", and a unit test keeps that group empty. */
+GF.layoutNav = () => {
+  const nav = GF.$ && GF.$('nav'); if (!nav) return;
+  const mod = GF.moduleById((GF.state && GF.state.module) || 'tasks');
+  if (!mod || !mod.groups) return;
+  const have = {};
+  nav.querySelectorAll('.nav-item[data-nav]').forEach(el => { have[el.dataset.nav] = el; });
+  const placed = new Set(), frag = document.createDocumentFragment();
+  const emit = (label, keys) => {
+    const els = keys.map(k => have[k]).filter(el => el && !placed.has(el));
+    if (!els.length) return;
+    const g = document.createElement('div');
+    g.className = 'nav-group'; g.textContent = label;
+    frag.appendChild(g);
+    els.forEach(el => { placed.add(el); frag.appendChild(el); });
+  };
+  mod.groups.forEach(g => emit(g.label(), g.keys));
+  emit(GF.NAV_SYSTEM.label(), GF.NAV_SYSTEM.keys);
+  emit(_AL('More', 'Останато'), Object.keys(have));
+  nav.replaceChildren(frag);
+};
 
 // i18n nav label key for each view key (used by cmdk.js / search-view.js).
 GF.VIEW_LABEL_KEY = {
@@ -167,6 +245,9 @@ GF.openModulePicker = (opts) => {
   const role = (GF.API && GF.API.user && GF.API.user.role) || 'USER';
   const mods = GF.accessibleModules(role);
   const cur = (GF.state && GF.state.module) || null;
+  // A mandatory choice between one thing is not a choice: a person who can
+  // open a single module (an operator: Task Management) goes straight in.
+  if (opts.mandatory && mods.length === 1) { GF.setModule(mods[0].id, { keepView: true }); return; }
   let el = GF.$('gf-module-modal');
   if (!el) {
     el = document.createElement('div');

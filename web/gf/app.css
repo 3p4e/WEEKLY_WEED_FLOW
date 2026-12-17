@@ -1062,7 +1062,7 @@ body.demo-on .main{padding-bottom:56px}
 /* ── Pass-3 library components (owner's ui-elements.html + nav.js rail) ──── */
 /* nav rail group labels (mockup grouped rail: Operations / Management / System) */
 .nav-group{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.14em;
-  color:var(--ink-4);padding:14px 14px 5px;position:relative}
+  color:var(--ink-4);padding:11px 14px 4px;position:relative}   /* 11/4 not 14/5: the rail has five titled groups now (GF.layoutNav) and must still leave the fill under the menu free for the Blaze button */
 .nav-group:first-child{padding-top:4px}
 /* GF.pruneNavGroups hides an anchor group that ended up empty by setting the
    `hidden` attribute. The UA rule behind `hidden` is display:none at the very
@@ -1072,7 +1072,7 @@ body.demo-on .main{padding-bottom:56px}
 .nav-group[hidden]{display:none!important}
 /* A hairline above every group but the first: the sections separate without
    another line of text or another colour. */
-.nav-group:not(:first-child)::before{content:'';position:absolute;left:14px;right:14px;top:6px;
+.nav-group:not(:first-child)::before{content:'';position:absolute;left:14px;right:14px;top:4px;
   height:1px;background:var(--line);opacity:.6}
 
 /* .mw-gauge — semicircular completion gauge (dashboard). Arc gradient and

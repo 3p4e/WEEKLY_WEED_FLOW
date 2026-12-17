@@ -465,3 +465,68 @@ data model and need the owner decisions in §7 first.
 - **D5 – QMS and QC LIMS add-ons.** Leave them dormant in the code, or remove them in a
   separate change? *Recommendation:* leave them dormant until the department workflow has
   replaced the workbooks in practice, then remove them in one reviewed change.
+  **Outcome (owner, 17.12.2026): neither removed nor left dormant.** The QC LIMS stays
+  for its department, and nothing is retired: Cultivation, Harvest and Propagation
+  depend on `qc_products` and `qc_batch_genealogy`, so the LIMS is not a detachable
+  add-on. Only the Document Engine wizard ("QMS Studio" / "Create") is **hidden**, and
+  the navigation was reorganised (§8). The new workbooks already carry the QMS elements
+  of each department (deviations, CAPA, change control, document control, supplier
+  qualification, calibration, complaints and recalls), and those are in the Department
+  registers.
+
+## 8. Navigation (17.12.2026)
+
+**Why.** Every role was walked through the running app (15 roles, every module, every
+rail item, 498 screens; `web/e2e/audit-roles.cjs`). The views had put themselves into the
+rail one by one, each before an anchor, so the order depended on script load order and a
+group label belonged to whatever sat above it:
+
+| Before | Problem |
+| --- | --- |
+| Task rail, manager: Operations [My Day, **Search**, My Week …] / Management [Approvals, Registers, Sign-off, Report, Coordination, Dashboard, Team, **Import, AI Intake**] | Search under Operations; nine unrelated items under one label |
+| Quality Control rail: one group "QMS STUDIO" holding Create and all eleven QC screens, in arbitrary order | label wrong for eleven of twelve items |
+| Audit and Biosecurity rails under a group called "FLOOR" | a floor label over no floor |
+| Mandatory module picker on every login, even with one module | a choice of one |
+
+**Research.** Guidance from SAP, Atlassian (Jira), Apple (HIG) and NN/g on sidebars:
+group items by what the user is trying to do; label in the users' vocabulary; every group
+has a title; navigation must not shift between screens; do not restructure casually (it
+breaks learned behaviour). The owner's own mockup (`design/mass-weed-mockup/nav.js`)
+asks for Operations (everyone), Manager (managers only), QMS, System.
+
+**Decision.** A declarative layout (`groups` per module, `GF.layoutNav`) replaces
+placement by anchor. Result:
+
+| Module | Groups, in order |
+| --- | --- |
+| Task Management | Work [Search, My Department, My Day, My Week, Board, Timeline, Calendar] · Team & approvals [Approvals, Sign-off, Coordination, Team] · Reports & records [Report, Department registers, Dashboard] · Add data [AI Intake, Import] · System [Inbox] |
+| Quality Control | Release & certificates [Certificates, Register] · Samples & testing [Samples, eCoA intake, Laboratories, Water/stability, OOS & CAPA] · Specifications [Specifications, Product catalogue] · Traceability [Batch genealogy, Custody] · System |
+| Cultivation & Facility | Grow & harvest [Cultivation, Irrigation, Harvest] · Premises [Facility] · System |
+| Biosecurity & Waste | Biosecurity [Decontamination, Destruction] |
+| Audit & Compliance | Audit [Audit trail, Audit readiness] |
+| Analytics & Executive | Overview & decisions [Executive, Analytics, Workload, Executive report, Decisions] |
+
+An operator sees Work, Team & approvals (Coordination, Team), Reports & records, Add data
+and System, with only the items the role may open. Empty groups are not shown. The module
+named "QC & QMS" is now "Quality Control".
+
+**Second opinions (NVIDIA NIM).** `qwen/qwen4-35b-a3b` and `nemotron-3-ultra-550b-a55b`
+critiqued the proposal independently. Taken: Search is not a system item; "Floor" is a
+spatial label, not a task; the two Analytics groups were synonyms and are one; "Capture"
+is system vocabulary ("Add data"); eCoA intake is where laboratory results come in, so it
+sits with testing; no picker when there is one module. Not taken: splitting Work into two
+(seven related views are fine), merging QC groups to fewer than four (they would no
+longer predict their contents), moving Facility out of Cultivation's module. Their
+Macedonian labels were not used (a Latin letter inside a Cyrillic word, invented
+words); the Macedonian is the workbooks' own vocabulary.
+
+**Bugs the walkthrough found, fixed.** An operator opening Report asked for an AI summary
+the role may never use (refused with 403 every time); the registers button was labelled
+"Assistant" beside the header's own Assistant (now "Propose changes"). Left as designed:
+`404 /reports/documents` means "nothing compiled this week".
+
+**Tests.** `nav-layout.test.js` (8: every key claimed by one group, builder unreachable,
+QC order, no Floor over Audit, unclaimed items kept under More, short operator rail,
+Macedonian, one-module shortcut), `report-view.test.js` (+1),
+`web/e2e/tests/workbook-journey.spec.js` (4, real browser), `qms-studio.spec.js`
+(hidden builder; the old assertions are `test.skip`).
