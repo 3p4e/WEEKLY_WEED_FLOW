@@ -21,6 +21,7 @@ Replacement follows the workbook executive's ``mayReplace`` rule: an older
 submitted one — or a file with no ``generated`` stamp replace anything — unless
 the caller passes ``force=true``.
 """
+import re
 from datetime import date, datetime
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
@@ -28,9 +29,11 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from app.api.capture import (
     _STATUSES, _TYPES, CapturePayload, CaptureSubtask, CaptureTask, import_capture,
 )
+from app.api.registers import apply_weekly_payload, sync_department_sections, wb_code_of, week_locked
 from app.db import rls
 from app.deps import dept_scope, require_role, uuid_or_422
-from app.roles import ELEVATED_ROLES
+from app.roles import ADMIN, ELEVATED_ROLES
+from app.workbook_departments import DEPT_ALIASES, WORKBOOK_DEPARTMENTS
 
 router = APIRouter(prefix="/workbook", tags=["workbook"])
 
@@ -38,24 +41,10 @@ WEEKLY = "pp-weekly-dept/2"
 ANNUAL = "pp-dept-annual/1"
 FORMATS = (WEEKLY, ANNUAL)
 
-# Workbook department code -> WWF department code. The nine workbook codes
-# predate nothing in WWF and four of them name an existing WWF department
-# differently. `qp` and `procurement` have no WWF department yet (decision D1):
-# they resolve to None, the file is still archived and its tasks import
-# without a department.
-DEPT_ALIASES = {
-    "qc": "qc",
-    "qa": "quality_assurance",
-    "quality_assurance": "quality_assurance",
-    "cultivation": "cultivation",
-    "production": "production",
-    "fertigation": "irrigation",
-    "irrigation": "irrigation",
-    "warehouse": "logistics",
-    "logistics": "logistics",
-    "maintenance": "tooling",
-    "tooling": "tooling",
-}
+# Workbook department code -> WWF department code (decision D1: WWF keeps its
+# codes, adds qp and procurement). A code that resolves but whose department
+# the org has not created imports without a department; the file is still
+# archived.
 
 # Workbook priority scale is high / normal / low.
 _PRIORITY_MAP = {"high": "high", "normal": "medium", "medium": "medium", "low": "low",
@@ -276,6 +265,19 @@ async def import_workbook(payload: dict = Body(...),
             actor["org_id"], fmt, code, dept_id, period, status, generated, payload,
             result["created"], result["updated"], len(result["skipped"]), actor["id"])
 
+        # Phase 3: the week's registers, key points, issues and next-week plan
+        # lines go into register_rows (the department's sections are seeded
+        # from the catalogue first). A locked week is the submitted record and
+        # is not rewritten; the file stays archived either way.
+        registers = None
+        if fmt == WEEKLY and dept_id is not None and re.match(r"^\d{4}-W\d{2}$", period):
+            if await week_locked(c, dept_id, period):
+                registers = {"rows": 0, "unknown_sections": [], "locked": True}
+            else:
+                await sync_department_sections(c, actor["org_id"], dept_id, wb_code_of(wwf_dept) or code)
+                registers = await apply_weekly_payload(c, actor["org_id"], dept_id, period, payload,
+                                                       actor["id"])
+
     return {
         "id": str(row["id"]),
         "format": fmt,
@@ -286,6 +288,7 @@ async def import_workbook(payload: dict = Body(...),
         "replaced": row["replaced_count"] > 0,
         "tasks": {"created": result["created"], "updated": result["updated"],
                   "skipped": result["skipped"]},
+        "registers": registers,
     }
 
 
@@ -325,3 +328,45 @@ async def get_import(import_id: str, actor: dict = Depends(require_role(*ELEVATE
     if row is None or (scope and str(row["department_id"]) != scope):
         raise HTTPException(404, "Not found")
     return dict(row)
+
+
+@router.get("/departments")
+async def workbook_departments(actor: dict = Depends(require_role(*ELEVATED_ROLES))):
+    """The nine workbook departments, their WWF codes and whether this org has
+    each one — what a workbook file's department resolves to on import."""
+    async with rls(actor) as c:
+        have = {r["code"]: r for r in await c.fetch(
+            "SELECT id, code, name, name_mk, is_active FROM departments")}
+    out = []
+    for wb, wwf, en, mk in WORKBOOK_DEPARTMENTS:
+        row = have.get(wwf)
+        out.append({"workbook_code": wb, "code": wwf, "name": en, "name_mk": mk,
+                    "department_id": str(row["id"]) if row else None,
+                    "org_name": row["name"] if row else None,
+                    "active": bool(row and row["is_active"])})
+    return out
+
+
+@router.post("/departments/sync")
+async def sync_workbook_departments(align_names: bool = Query(False),
+                                    actor: dict = Depends(require_role(ADMIN))):
+    """ADMIN-only, idempotent: create every workbook department this org lacks
+    (under WWF's code). With align_names=true, also set existing departments'
+    display names to the workbooks' names; codes are never changed (D1)."""
+    created, renamed = [], []
+    async with rls(actor) as c:
+        for _wb, wwf, en, mk in WORKBOOK_DEPARTMENTS:
+            row = await c.fetchrow(
+                "INSERT INTO departments(org_id, code, name, name_mk) VALUES ($1,$2,$3,$4)"
+                " ON CONFLICT (org_id, code) DO NOTHING RETURNING id",
+                actor["org_id"], wwf, en, mk)
+            if row is not None:
+                created.append(wwf)
+            elif align_names:
+                done = await c.fetchval(
+                    "UPDATE departments SET name=$2, name_mk=$3, updated_at=now()"
+                    " WHERE code=$1 AND (name IS DISTINCT FROM $2 OR name_mk IS DISTINCT FROM $3)"
+                    " RETURNING code", wwf, en, mk)
+                if done:
+                    renamed.append(wwf)
+    return {"created": created, "renamed": renamed}

@@ -122,15 +122,59 @@ data model and need the owner decisions in §7 first.
   - The executive's replacement rules are kept: an older `generated` is refused, and a
     draft does not replace a submitted file without `force`.
   - `GET /workbook/imports` and `GET /workbook/imports/{id}` read the archive back.
-- **Phase 2: Department model and week model.**
-  - Align the department set (D1) and switch the weekly document window to R14 (D2),
-    with a migration that keeps existing documents readable.
-- **Phase 3: Configurable sections and registers.**
-  - Move the per-department section definitions (the workbook `CFG.weekly`) into a
-    `department_sections` table.
-  - Store register rows in `weekly_register_rows`.
-  - Render them in the weekly document instead of `_TEMPLATE_REGISTRY`.
-  - Back-fill from the Phase 1 archive.
+- **Phase 2: Department model and week model (done on this branch).**
+  - **D1.** `app/workbook_departments.py` is the one catalogue of the nine workbook
+    departments, mapped to WWF codes. WWF keeps its codes; `qp` and `procurement` are
+    new. Migration 0073 adds those two to every org that already has departments
+    (idempotent, RLS-scoped per org). `GET /workbook/departments` shows the catalogue
+    against the org's departments. `POST /workbook/departments/sync` (ADMIN, idempotent)
+    creates whatever is missing; `?align_names=true` also sets the workbook display
+    names. The demo org seeds both new departments.
+  - **D2.** `weekwindow.report_window()` is the R14 Saturday→Friday window, numbered by
+    the ISO week of its Mon–Fri. It replaces `fri_thu()` in the live report, the
+    compiled document, the status board and the snapshot job. Compiles write the R14
+    Saturday. Reads of a week also accept the retired Fri→Thu Friday, so documents
+    compiled before R14 stay readable; an R14 document of the same week wins. The
+    snapshot scheduler still fires Thursday 14:00, the day before the Friday 14:00
+    submission, so the AI drafts are ready in time.
+  - The workbooks themselves export `week.report` as Mon→Sun of the ISO week
+    (`mgmtJSON`: `d(0)`..`d(6)`), not R14's Sat→Fri. Both carry the same ISO week key,
+    so imports line up; the workbooks' label is the one that disagrees with R14.
+- **Phase 3: Configurable sections and registers (done on this branch).** The workbooks
+  are the reference; WWF takes their definitions as they ship.
+  - **Catalogue.** `backend/scripts/import_workbook_catalogue.py` reads the `CFG` each
+    built workbook embeds and writes `backend/app/data/workbook_sections.json`: all nine
+    departments, every section of every mode (weekly, annual, ops, plan, and the
+    Cultivation/Production plans), with fields, options, limits, help text, numbering,
+    sums, row rules, decision marks, rooms, roles, sign roles and daily processes. AI
+    provider/relay settings are left out. Re-run it when the workbooks change.
+  - **`department_sections`** (migration 0074) is each org's editable copy, seeded by
+    `POST /registers/sections/sync` (ADMIN, idempotent). Catalogue sections are
+    refreshed on re-sync; a section an admin edits is left alone; a section the
+    catalogue drops is deactivated, never deleted.
+  - **`register_rows`** (migration 0074) holds the rows per department and period (ISO
+    week, or year for the year modes), keyed by the workbook's `pp-wb:` row id for
+    imported rows and a uuid for rows entered in WWF. RLS, audit trigger, demo wipe.
+  - **API.** `GET /registers/sections`, `GET /registers/{department}/{period}`,
+    `POST/PATCH/DELETE /registers/rows`. Rows typed in WWF are checked against the
+    definition: known fields, select options, real dates, numbers within their limits
+    (decimal comma accepted). The workbook's row rules are JavaScript expressions; they
+    stay in the definition for the UI and are not evaluated on the server. A week whose
+    department report is locked is read-only (409).
+  - **Import.** A weekly workbook file now also fills the registers, the key points,
+    the issues and next week's plan lines. A re-import replaces what the workbook owns
+    for that week and keeps rows entered in WWF. `POST /registers/backfill` (ADMIN)
+    replays every file archived in `workbook_imports` before Phase 3.
+  - **Documents.** Compiled documents carry `registers` (content version 3) for the ISO
+    week of the report window, and the PDF/HTML exports print them. For a department
+    with registers, the old fixed grid (`_TEMPLATE_REGISTRY`) is dropped.
+  - **Web.** A new **Registers** view (managers and executives) edits a department's
+    week section by section, in the workbook's field types and in the reader's
+    language, marks decision fields (⚖ — a person decides, the assistant never fills
+    them), and goes read-only when the week is locked. The document view shows the
+    registers; the Import view accepts a workbook export file directly.
+  - The full feature inventory, department by department and for the executive page,
+    is `docs/WORKBOOK-FEATURE-INVENTORY-2026-12.md`.
 - **Phase 4: Sign-off and issues.**
   - Add prepared / reviewed / approved steps on `weekly_documents`, each bound to an
     authenticated user and role.
@@ -160,6 +204,9 @@ data model and need the owner decisions in §7 first.
   in the archived file.
 
 ## 7. Decisions for the owner
+
+**All five accepted by the owner on 17.12.2026, as recommended.**
+
 
 - **D1 – Department set.** Add `qp` and `procurement`, and rename fertigation, warehouse
   and maintenance to match the workbooks? Or keep WWF's codes and map aliases forever?

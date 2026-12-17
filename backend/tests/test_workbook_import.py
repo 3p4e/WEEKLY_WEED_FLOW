@@ -171,7 +171,8 @@ async def test_annual_file_is_archived_without_tasks(client, admin_headers, org)
 
 
 async def test_department_without_wwf_counterpart_imports_unassigned(client, admin_headers, org):
-    """`qp` and `procurement` have no WWF department yet (decision D1)."""
+    """A code the org has no department for (here qp, before any sync) imports
+    without a department; the file is still archived."""
     r = await client.post("/workbook/import",
                           json=_weekly(code="qp", tasks=[_task("q1", external_ref="pp-wb:qp:q1")]),
                           headers=admin_headers)
@@ -239,3 +240,95 @@ async def test_plain_user_cannot_import(client, admin_headers, org):
     headers = {"Authorization": f"Bearer {await login_and_set_password(client, user['username'], otp)}"}
     r = await client.post("/workbook/import", json=_weekly(), headers=headers)
     assert r.status_code == 403
+
+
+# ── Phase 2: D1 department catalogue, D2 R14 week window ────────────────────
+
+async def test_department_catalogue_and_sync(client, admin_headers, org):
+    """D1: WWF keeps its codes and gains qp + procurement. The sync endpoint
+    creates whatever the org lacks, is idempotent, and only renames when asked."""
+    from app.db import tasks_admin_pool
+    await tasks_admin_pool().execute(
+        "INSERT INTO departments(org_id, code, name) VALUES ($1,'qc','QC')", org["org_id"])
+
+    cat = (await client.get("/workbook/departments", headers=admin_headers)).json()
+    assert [d["workbook_code"] for d in cat] == ["qc", "qa", "qp", "cultivation", "production",
+                                                 "fertigation", "warehouse", "procurement",
+                                                 "maintenance"]
+    assert {d["code"]: d["department_id"] is not None for d in cat}["qc"] is True
+    assert sum(d["department_id"] is not None for d in cat) == 1
+
+    r = await client.post("/workbook/departments/sync", headers=admin_headers)
+    assert r.status_code == 200, r.text
+    assert len(r.json()["created"]) == 8 and r.json()["renamed"] == []
+    r = await client.post("/workbook/departments/sync", headers=admin_headers)
+    assert r.json() == {"created": [], "renamed": []}          # idempotent
+    r = await client.post("/workbook/departments/sync?align_names=true", headers=admin_headers)
+    assert r.json()["renamed"] == ["qc"]                       # 'QC' -> 'Quality Control'
+
+    cat = (await client.get("/workbook/departments", headers=admin_headers)).json()
+    assert all(d["department_id"] for d in cat)
+    assert next(d for d in cat if d["code"] == "qc")["org_name"] == "Quality Control"
+
+    # a QP workbook file now lands in the QP department
+    qp = next(d for d in cat if d["code"] == "qp")["department_id"]
+    r = await client.post("/workbook/import",
+                          json=_weekly(code="qp", tasks=[_task("q9", external_ref="pp-wb:qp:q9")]),
+                          headers=admin_headers)
+    assert r.json()["wwf_department"] == "qp"
+    t = (await _wb_tasks(client, admin_headers))["pp-wb:qp:q9"]
+    assert str(t["department_id"]) == qp
+
+
+async def test_department_sync_is_admin_only(client, admin_headers, org):
+    user, otp = await create_user(client, admin_headers, role="CU_MGR")
+    headers = {"Authorization": f"Bearer {await login_and_set_password(client, user['username'], otp)}"}
+    r = await client.post("/workbook/departments/sync", headers=headers)
+    assert r.status_code == 403
+    r = await client.get("/workbook/departments", headers=headers)
+    assert r.status_code == 200                                # reading the catalogue is fine
+
+
+async def test_pre_r14_document_stays_readable(client, admin_headers, org):
+    """D2: compiles now write the R14 Saturday; a document stored under the
+    retired Fri→Thu Friday must still open, and an R14 document of the same
+    week wins over it."""
+    from datetime import date
+    from app.db import tasks_admin_pool
+    ref = date(2026, 12, 9)                       # a Wednesday
+    legacy_fri, r14_sat = date(2026, 12, 4), date(2026, 12, 5)
+    pool = tasks_admin_pool()
+    await pool.execute(
+        "INSERT INTO weekly_documents(org_id, kind, week_start, week_end, content, status)"
+        " VALUES ($1,'report',$2,$3,'{\"legacy\": true}','locked')",
+        org["org_id"], legacy_fri, date(2026, 12, 10))
+
+    r = await client.get("/reports/documents", params={"kind": "report", "ref_date": ref.isoformat()},
+                         headers=admin_headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["week_start"] == legacy_fri.isoformat()
+    st = (await client.get("/reports/documents/status",
+                           params={"kind": "report", "ref_date": ref.isoformat()},
+                           headers=admin_headers)).json()
+    assert st["week_start"] == r14_sat.isoformat() and st["org_wide"]["status"] == "locked"
+
+    await pool.execute(
+        "INSERT INTO weekly_documents(org_id, kind, week_start, week_end, content)"
+        " VALUES ($1,'report',$2,$3,'{}')", org["org_id"], r14_sat, date(2026, 12, 11))
+    r = await client.get("/reports/documents", params={"kind": "report", "ref_date": ref.isoformat()},
+                         headers=admin_headers)
+    assert r.json()["week_start"] == r14_sat.isoformat()
+    st = (await client.get("/reports/documents/status",
+                           params={"kind": "report", "ref_date": ref.isoformat()},
+                           headers=admin_headers)).json()
+    assert st["org_wide"]["status"] == "draft"
+
+
+async def test_compile_writes_the_r14_window(client, admin_headers, org):
+    r = await client.post("/reports/documents/compile",
+                          json={"kind": "report", "ref_date": "2026-12-09"}, headers=admin_headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["week_start"] == "2026-12-05" and r.json()["week_end"] == "2026-12-11"
+    r = await client.post("/reports/documents/compile",
+                          json={"kind": "plan", "ref_date": "2026-12-09"}, headers=admin_headers)
+    assert r.json()["week_start"] == "2026-12-12" and r.json()["week_end"] == "2026-12-18"

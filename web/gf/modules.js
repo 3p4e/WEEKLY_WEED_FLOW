@@ -27,7 +27,7 @@ GF.MODULES = [
     // 2026-09-27, R2-FE-01). The view's own guard (role !== 'USER') still
     // keeps it off the operator rail.
     keys: ['depthome','mywork','board','timeline','calendar','myday','team',
-           'coord','approvals','dash','report','inbox','search','import','intake'],
+           'coord','approvals','dash','report','registers','inbox','search','import','intake'],
   },
   {
     id: 'qc', icon: 'flask',
@@ -92,7 +92,7 @@ GF.VIEW_LABEL_KEY = {
   depthome:'dept_home', mywork:'my_week', board:'board', timeline:'timeline',
   calendar:'calendar', myday:'my_day', team:'team', coord:'coordination',
   dash:'dashboard', report:'report', inbox:'inbox', search:'search',
-  import:'import', intake:'intake',
+  import:'import', intake:'intake', registers:'registers',
   qccoa:'coa', qcregister:'register', qcsample:'qc_sample', qclab:'qc_lab',
   qcspec:'qc_spec', qcpotency:'potency', qcleaves:'qc_leaves',
   qccustody:'custody', qcecoa:'ecoa', qcoos:'oos', qcgenealogy:'genealogy',

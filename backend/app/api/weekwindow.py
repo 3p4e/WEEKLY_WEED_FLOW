@@ -1,7 +1,7 @@
-"""Shared Fri→Thu week-window primitives.
+"""Shared report-window primitives (R14: Saturday→Friday, see report_window).
 
 Both the live weekly report (reports.py) and the compiled weekly document
-(documents.py) select "tasks with activity in the Fri→Thu window" and shape
+(documents.py) select "tasks with activity in the report window" and shape
 task rows the same way. These lived as underscore-private symbols in reports.py
 that documents.py reached across for — promoted here with public names so the
 two endpoints can never disagree about what a week's tasks, columns, or
@@ -20,33 +20,49 @@ TASK_COLS = (
 )
 
 
-def fri_thu(ref: date) -> tuple[date, date]:
-    """The Friday→Thursday window containing *ref*."""
-    days_since_fri = (ref.weekday() - 4) % 7
-    fri = ref - timedelta(days=days_since_fri)
+def report_window(ref: date) -> tuple[date, date]:
+    """The Saturday→Friday report window containing *ref* — ruling R14
+    (CoA_TRACK docs/qc/reports/REPORTING_METHOD.md; decision D2 of
+    docs/CONSOLIDATION-WORKBOOKS-2026-12.md).
+
+    The work week is the ISO week, Mon→Sun. The report is submitted on Friday
+    by 14:00 (Europe/Skopje), so a week's own Saturday and Sunday roll into
+    the NEXT Friday's report: the window runs Saturday → Friday and is
+    numbered by the ISO week of its Mon–Fri. This replaces the Friday→Thursday
+    window of the retired R12 convention.
+
+    A Saturday or Sunday therefore opens the next window: Sat 19.12.2026
+    belongs to the W52 report (Sat 19 → Fri 25), not W51's."""
+    sat = ref - timedelta(days=(ref.weekday() - 5) % 7)
+    return sat, sat + timedelta(days=6)
+
+
+def legacy_fri_thu(ref: date) -> tuple[date, date]:
+    """The retired Friday→Thursday window (R12). Weekly documents compiled
+    before R14 are stored under its Friday; only the read fallback in
+    documents.py uses this, so those documents stay readable."""
+    fri = ref - timedelta(days=(ref.weekday() - 4) % 7)
     return fri, fri + timedelta(days=6)
 
 
-def window_iso_week(fri: date) -> tuple[int, int]:
-    """(iso_year, iso_week) a Fri→Thu window is labelled with.
+def window_iso_week(start: date) -> tuple[int, int]:
+    """(iso_year, iso_week) a seven-day report window is labelled with: the ISO
+    week of its LAST day.
 
-    A Fri→Thu window straddles two ISO (Mon→Sun) weeks. Of its five business
-    days, the four Mon–Thu fall in the ISO week its MONDAY belongs to; only
-    the leading Friday is in the earlier one — so the window is named after
-    its Monday (fri + 3), with that Monday's ISO year so a Dec/Jan-crossing
-    window stays self-consistent. The live report did this, the compiled
-    document and the weekly snapshot still used the Friday's week and year:
-    "W39 2026" on the document for the week /reports/weekly called "W40
-    2026", and "W53 2027" for a week that does not exist (review 2026-09-27,
-    BC-16). One function, three readers."""
-    iso_year, iso_week, _ = (fri + timedelta(days=3)).isocalendar()
+    R14 numbers a Sat→Fri window by the ISO week of its Friday (= its Mon–Fri).
+    The same rule labels the legacy Fri→Thu windows correctly too (their
+    Thursday shares the ISO week of their Mon–Thu), so documents of either
+    convention keep the label they were compiled with. The ISO year comes with
+    it, so a window crossing New Year stays self-consistent ("W53 2027", a week
+    that does not exist, was BC-16)."""
+    iso_year, iso_week, _ = (start + timedelta(days=6)).isocalendar()
     return iso_year, iso_week
 
 
-def week_label(fri: date, thu: date) -> str:
+def week_label(start: date, end: date) -> str:
     """The period label the report screen and the compiled document share."""
-    iso_year, iso_week = window_iso_week(fri)
-    return f"W{iso_week} {iso_year} ({fri.strftime('%a %b %d')} → {thu.strftime('%a %b %d')})"
+    iso_year, iso_week = window_iso_week(start)
+    return f"W{iso_week} {iso_year} ({start.strftime('%a %b %d')} → {end.strftime('%a %b %d')})"
 
 
 async def ensure_week(conn, org_id, day: date):

@@ -502,7 +502,7 @@ async def test_template_sections_shape(client, admin_headers, org):
     assert sec["title_mk"] and sec["approved"] is False
     assert all(f["value"] == "" for f in sec["fields"]), "physical metrics start empty (manual entry)"
     assert sec["narrative"] == {"en": "", "mk": ""}
-    assert doc["content"]["content_version"] == 2
+    assert doc["content"]["content_version"] == 3          # 3: + department registers (Phase 3)
 
     # org-wide doc: per-active-department sections + the org-wide two
     org_doc = (await client.post("/reports/documents/compile", json={"kind": "report"},
@@ -673,15 +673,24 @@ def test_period_label_matches_the_live_report_and_never_names_week_53_of_next_ye
     week that does not exist."""
     from datetime import date
     from app.api.documents import _period
-    from app.api.weekwindow import fri_thu, week_label
-    fri, thu = fri_thu(date(2026, 9, 25))
-    p = _period(fri, thu, custom=False)
-    assert p["label"].startswith("W40 2026") and p["iso_week"] == 40
-    assert p["label"] == week_label(fri, thu)
-    fri, thu = fri_thu(date(2027, 1, 1))
-    p = _period(fri, thu, custom=False)
-    assert p["label"].startswith("W1 2027"), p["label"]
-    assert p["iso_week"] == 1
+    from app.api.weekwindow import legacy_fri_thu, report_window, week_label
+    # R14: Sat 19.09 → Fri 25.09 is numbered by its Mon–Fri, ISO W39
+    # (Mon 28.09.2026 begins Work Week 40 — REPORTING_METHOD R14).
+    start, end = report_window(date(2026, 9, 25))
+    assert (start, end) == (date(2026, 9, 19), date(2026, 9, 25))
+    p = _period(start, end, custom=False)
+    assert p["label"].startswith("W39 2026") and p["iso_week"] == 39
+    assert p["label"] == week_label(start, end)
+    # a pre-R14 Fri→Thu document keeps the label it was compiled with
+    start, end = legacy_fri_thu(date(2026, 9, 25))
+    assert _period(start, end, custom=False)["label"].startswith("W40 2026")
+    # New Year: Sat 26.12.2026 → Fri 01.01.2027 is 2026-W53 (a real week:
+    # 2026 has 53), never "W53 2027"; the next window is W1 2027.
+    start, end = report_window(date(2027, 1, 1))
+    p = _period(start, end, custom=False)
+    assert p["label"].startswith("W53 2026"), p["label"]
+    start, end = report_window(date(2027, 1, 2))
+    assert _period(start, end, custom=False)["label"].startswith("W1 2027")
 
 
 # ── GET /status — per-department submission roll-up ─────────────────────────

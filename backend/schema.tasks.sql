@@ -518,6 +518,32 @@ ALTER TABLE ONLY public.decon_tool_log FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: department_sections; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.department_sections (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    department_id uuid NOT NULL,
+    mode text NOT NULL,
+    section_key text NOT NULL,
+    "position" integer DEFAULT 0 NOT NULL,
+    title text NOT NULL,
+    title_mk text,
+    kind text DEFAULT 'table'::text NOT NULL,
+    definition jsonb DEFAULT '{}'::jsonb NOT NULL,
+    source text DEFAULT 'app'::text NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT department_sections_kind_check CHECK ((kind = ANY (ARRAY['table'::text, 'text'::text, 'auto'::text]))),
+    CONSTRAINT department_sections_mode_check CHECK ((mode = ANY (ARRAY['weekly'::text, 'annual'::text, 'ops'::text, 'plan'::text, 'cplan'::text, 'dplan'::text])))
+);
+
+ALTER TABLE ONLY public.department_sections FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: departments; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1858,6 +1884,31 @@ ALTER TABLE ONLY public.qc_water_tests FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: register_rows; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.register_rows (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    section_id uuid NOT NULL,
+    department_id uuid NOT NULL,
+    period_key text NOT NULL,
+    row_ref text NOT NULL,
+    "position" integer DEFAULT 0 NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    source text DEFAULT 'app'::text NOT NULL,
+    created_by uuid,
+    updated_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT register_rows_period_check CHECK ((period_key ~ '^[0-9]{4}(-W[0-9]{2})?$'::text)),
+    CONSTRAINT register_rows_source_check CHECK ((source = ANY (ARRAY['app'::text, 'workbook'::text])))
+);
+
+ALTER TABLE ONLY public.register_rows FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: rooms; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2419,6 +2470,22 @@ ALTER TABLE ONLY public.decon_swabs
 
 ALTER TABLE ONLY public.decon_tool_log
     ADD CONSTRAINT decon_tool_log_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: department_sections department_sections_org_dept_mode_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.department_sections
+    ADD CONSTRAINT department_sections_org_dept_mode_key UNIQUE (org_id, department_id, mode, section_key);
+
+
+--
+-- Name: department_sections department_sections_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.department_sections
+    ADD CONSTRAINT department_sections_pkey PRIMARY KEY (id);
 
 
 --
@@ -2990,6 +3057,22 @@ ALTER TABLE ONLY public.qc_water_tests
 
 
 --
+-- Name: register_rows register_rows_org_section_period_ref_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.register_rows
+    ADD CONSTRAINT register_rows_org_section_period_ref_key UNIQUE (org_id, section_id, period_key, row_ref);
+
+
+--
+-- Name: register_rows register_rows_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.register_rows
+    ADD CONSTRAINT register_rows_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: rooms rooms_org_id_code_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3301,6 +3384,13 @@ CREATE INDEX decon_swabs_org_room_idx ON public.decon_swabs USING btree (org_id,
 --
 
 CREATE INDEX decon_tool_log_org_room_idx ON public.decon_tool_log USING btree (org_id, room_id, checked_at);
+
+
+--
+-- Name: department_sections_department_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX department_sections_department_id_idx ON public.department_sections USING btree (department_id);
 
 
 --
@@ -3787,6 +3877,27 @@ CREATE INDEX qc_water_tests_loc_idx ON public.qc_water_tests USING btree (org_id
 
 
 --
+-- Name: register_rows_department_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX register_rows_department_id_idx ON public.register_rows USING btree (department_id);
+
+
+--
+-- Name: register_rows_org_dept_period_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX register_rows_org_dept_period_idx ON public.register_rows USING btree (org_id, department_id, period_key);
+
+
+--
+-- Name: register_rows_section_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX register_rows_section_id_idx ON public.register_rows USING btree (section_id);
+
+
+--
 -- Name: rooms_department_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4081,6 +4192,13 @@ CREATE TRIGGER audit_decon_tool_log AFTER INSERT OR DELETE OR UPDATE ON public.d
 
 
 --
+-- Name: department_sections audit_department_sections; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_department_sections AFTER INSERT OR DELETE OR UPDATE ON public.department_sections FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
+
+
+--
 -- Name: departments audit_departments; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -4368,6 +4486,13 @@ CREATE TRIGGER audit_qc_water_tests AFTER INSERT OR DELETE OR UPDATE ON public.q
 
 
 --
+-- Name: register_rows audit_register_rows; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_register_rows AFTER INSERT OR DELETE OR UPDATE ON public.register_rows FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
+
+
+--
 -- Name: rooms audit_rooms; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -4630,6 +4755,14 @@ ALTER TABLE ONLY public.decon_tool_log
 
 ALTER TABLE ONLY public.decon_tool_log
     ADD CONSTRAINT decon_tool_log_room_id_fkey FOREIGN KEY (room_id) REFERENCES public.rooms(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: department_sections department_sections_department_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.department_sections
+    ADD CONSTRAINT department_sections_department_id_fkey FOREIGN KEY (department_id) REFERENCES public.departments(id) ON DELETE RESTRICT;
 
 
 --
@@ -5185,6 +5318,22 @@ ALTER TABLE ONLY public.qc_spec_parameters
 
 
 --
+-- Name: register_rows register_rows_department_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.register_rows
+    ADD CONSTRAINT register_rows_department_id_fkey FOREIGN KEY (department_id) REFERENCES public.departments(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: register_rows register_rows_section_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.register_rows
+    ADD CONSTRAINT register_rows_section_id_fkey FOREIGN KEY (section_id) REFERENCES public.department_sections(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: rooms rooms_department_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5471,6 +5620,12 @@ ALTER TABLE public.decon_swabs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.decon_tool_log ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: department_sections; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.department_sections ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: departments; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5662,6 +5817,13 @@ CREATE POLICY org_isolation ON public.decon_swabs USING ((org_id = app.current_o
 --
 
 CREATE POLICY org_isolation ON public.decon_tool_log USING ((org_id = app.current_org_id())) WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
+-- Name: department_sections org_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation ON public.department_sections USING ((org_id = app.current_org_id())) WITH CHECK ((org_id = app.current_org_id()));
 
 
 --
@@ -5928,6 +6090,13 @@ CREATE POLICY org_isolation ON public.qc_stability_studies USING ((org_id = app.
 --
 
 CREATE POLICY org_isolation ON public.qc_water_tests USING ((org_id = app.current_org_id())) WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
+-- Name: register_rows org_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation ON public.register_rows USING ((org_id = app.current_org_id())) WITH CHECK ((org_id = app.current_org_id()));
 
 
 --
@@ -6266,6 +6435,12 @@ ALTER TABLE public.qc_stability_studies ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.qc_water_tests ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: register_rows; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.register_rows ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: rooms; Type: ROW SECURITY; Schema: public; Owner: -

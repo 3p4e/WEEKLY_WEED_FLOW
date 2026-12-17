@@ -13,7 +13,7 @@ GF.views.import = function () {
   return `<div id="import-view" style="padding:4px 2px 40px;max-width:860px">
     <h2 style="margin:6px 4px 6px;font-size:19px;font-weight:800;color:var(--ink)">${AL('Import capture', 'Увоз на задачи')}</h2>
     <div style="font-size:13px;color:var(--ink-2);margin:0 4px 14px">
-      ${AL('Paste the JSON block a capture session produced (the whole {"session_meta": …, "tasks": […]} object, with or without the ```json fence). Importing the same capture twice is safe — tasks merge by external_ref.',
+      ${AL('Paste the JSON block a capture session produced (the whole {"session_meta": …, "tasks": […]} object, with or without the ```json fence), or a department workbook\'s weekly or annual export file. Importing the same file twice is safe — tasks merge by external_ref.',
            'Залепете го JSON блокот од capture сесија. Двоен увоз е безбеден — задачите се спојуваат по external_ref.')}
     </div>
     <textarea id="import-json" spellcheck="false" placeholder='{"session_meta": {…}, "tasks": […]}'
@@ -37,6 +37,27 @@ GF.WWF.runImport = async () => {
     payload = JSON.parse(text);
   } catch (e) {
     out.innerHTML = `<div style="color:#E5484D;font-size:13px">${AL('Not valid JSON', 'Невалиден JSON')}: ${GF.esc(e.message)}</div>`;
+    return;
+  }
+  // A department-workbook export (pp-weekly-dept/2, pp-dept-annual/1) goes to
+  // /workbook/import: tasks, registers and the archived file in one step.
+  if (payload && typeof payload.format === 'string' && /^pp-(weekly-dept|dept-annual)\//.test(payload.format)) {
+    busy.style.display = 'inline';
+    try {
+      const r = await GF.API._req('POST', '/workbook/import', payload);
+      const t = r.tasks || {}, g = r.registers || {};
+      out.innerHTML = `<div style="background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:14px 16px;font-size:13px;color:var(--ink)">
+        <b>${AL('Workbook file imported', 'Датотеката од работната книга е увезена')}:</b>
+        ${GF.esc(r.department || '')} · ${GF.esc(r.period || '')} · ${GF.esc(r.status || '')}${r.replaced ? ' · ' + AL('replaced the earlier file', 'ја замени претходната') : ''}<br>
+        ${t.created || 0} ${AL('tasks created', 'нови задачи')}, ${t.updated || 0} ${AL('updated', 'ажурирани')}${g.rows != null ? `, ${g.rows} ${AL('register rows', 'редови во регистри')}` : ''}${g.locked ? ' · ' + AL('week locked — registers unchanged', 'неделата е заклучена — регистрите не се менуваат') : ''}
+        ${(t.skipped || []).length ? `<div style="margin-top:8px;color:#E5484D">${AL('Skipped', 'Прескокнати')}: ${t.skipped.length}</div>` : ''}
+      </div>`;
+      if ((t.created || t.updated) && GF.WWF.loadAndRender) GF.WWF.loadAndRender();
+    } catch (e) {
+      out.innerHTML = `<div style="color:#E5484D;font-size:13px">${AL('Import failed', 'Увозот не успеа')}: ${GF.esc(e.message)}</div>`;
+    } finally {
+      busy.style.display = 'none';
+    }
     return;
   }
   if (!payload || !Array.isArray(payload.tasks)) {
