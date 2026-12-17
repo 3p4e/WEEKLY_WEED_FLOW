@@ -305,9 +305,14 @@ async def fill_workload(department_id: str, year: str, actor: dict = Depends(req
                  ("completed", "Завршени задачи | Completed tasks", m["completed"])]
         lines += [(f"reg:{d['register']}", f"{d['title_mk'] or d['title']} | {d['title']}", d["items"])
                   for d in calc["devsum"]]
+        # The year columns are named by the workbook build ("y26", "y27": this
+        # year, next year) — read them from the section, not from this code.
+        cols = [f["k"] for f in (sec["definition"] or {}).get("fields", [])
+                if isinstance(f, dict) and f.get("k") and f["k"] != "ind"]
+        this_year = cols[0] if cols else "y26"
         written = 0
         for i, (key, label, val) in enumerate(lines):
-            await _put(c, actor, sec, dept["id"], str(y), f"fill:wl:{key}", {"ind": label, "y26": str(val)}, i, True)
+            await _put(c, actor, sec, dept["id"], str(y), f"fill:wl:{key}", {"ind": label, this_year: str(val)}, i, True)
             written += 1
     return {"rows": written}
 
