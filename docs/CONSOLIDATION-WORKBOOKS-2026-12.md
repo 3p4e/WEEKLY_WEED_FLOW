@@ -436,13 +436,19 @@ data model and need the owner decisions in §7 first.
 
 **All five accepted by the owner on 17.12.2026, as recommended.**
 
-**Open from Phase 4 — D6, sign roles WWF does not have yet.**
-- *Procurement Officer* (prepares Procurement's report) and *Finance* (reviews it) have
-  no WWF role. For now an executive (OWNER, CEO, COO) signs those lines.
+**D6 — sign roles WWF did not have. Decided by the owner on 17.12.2026.**
+- *Procurement Officer* (prepares Procurement's report): the **Procurement manager**. A new
+  department-scoped manager role, `PC_MGR` (users migration 0014, tasks migration 0078
+  for the tasks DB's own `app.is_elevated()`), whose home department is `procurement`;
+  a PC_MGR of another department cannot sign.
+- *Finance* (reviews it): the **CEO or the COO**. The approval line stays CEO (or OWNER).
+  Four-eyes still applies: one person signs one line, so a CEO who signs Finance cannot
+  also approve — the usual path is COO reviews (Finance), CEO approves.
 - *Warehouse Keeper* and *Fertigation Technician* are staff. Staff do not open report
-  documents in WWF, so their department's manager (WH_MGR, IR_MGR) prepares instead.
-- *Recommendation:* add a Procurement manager role and decide who signs for Finance.
-  Keep the staff lines with their managers until staff sign-in to documents is wanted.
+  documents in WWF, so their department's manager (WH_MGR, IR_MGR) prepares instead —
+  unchanged until staff sign-in to documents is wanted.
+- What the owner still does in the app: give the Procurement manager's account the role
+  "Procurement Manager" with the department Procurement. No code knows who that is.
 
 
 - **D1 – Department set.** Add `qp` and `procurement`, and rename fertigation, warehouse

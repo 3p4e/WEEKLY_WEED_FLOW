@@ -19,7 +19,7 @@
    ════════════════════════════════════════════════════════════════════ */
 (function () {
 const ELEVATED = ['ADMIN', 'OWNER', 'CEO', 'COO', 'QA_MGR', 'QC_MGR', 'PR_MGR', 'WH_MGR', 'SE_MGR',
-                  'CU_MGR', 'IR_MGR', 'MU_MGR', 'QP'];
+                  'CU_MGR', 'IR_MGR', 'MU_MGR', 'PC_MGR', 'QP'];
 const so = GF.WWF._so = GF.WWF._so || { byDoc: {}, form: null, inbox: null, pick: null, html: {}, busy: false };
 
 const bi = (s) => {

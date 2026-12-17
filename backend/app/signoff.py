@@ -22,12 +22,12 @@ Rules
   belong to that department (a cultivation manager prepares Cultivation's
   report, not Production's).
 - ADMIN (system administrator) never signs.
-- Workbook roles WWF has no role for yet (Procurement Officer, Finance) fall
-  back to the executives; this is recorded as an open owner decision.
+- Procurement's lines (owner decision D6, 17.12.2026): the Procurement
+  manager (PC_MGR) signs "Procurement Officer"; the CEO or the COO signs
+  "Finance".
 """
 import re
 
-from app.roles import EXECUTIVE_ROLES
 
 STEPS = ("prepared", "reviewed", "approved")
 
@@ -45,16 +45,17 @@ LABEL_ROLES: dict[str, tuple[str, ...]] = {
     "Warehouse Keeper": ("WH_MGR",),          # staff do not open documents yet; the manager prepares
     "Fertigation Technician": ("IR_MGR",),    # likewise
     "CEO": ("CEO", "OWNER"),
-    # no WWF role yet — the executives sign (open owner decision)
-    "Procurement Officer": EXECUTIVE_ROLES,
-    "Finance": EXECUTIVE_ROLES,
+    # owner decision D6 (17.12.2026): the Procurement manager signs the
+    # Procurement Officer line; the CEO or the COO signs Finance
+    "Procurement Officer": ("PC_MGR",),
+    "Finance": ("CEO", "COO"),
 }
 
 # A department-scoped manager role -> the department it manages.
 ROLE_HOME = {
     "CU_MGR": "cultivation", "IR_MGR": "irrigation", "PR_MGR": "production",
     "QC_MGR": "qc", "QA_MGR": "quality_assurance", "WH_MGR": "logistics",
-    "MU_MGR": "tooling", "SE_MGR": "security",
+    "MU_MGR": "tooling", "SE_MGR": "security", "PC_MGR": "procurement",
 }
 
 _PAREN = re.compile(r"\(([^()]*)\)\s*$")

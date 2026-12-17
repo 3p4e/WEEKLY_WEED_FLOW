@@ -15,7 +15,7 @@
    ════════════════════════════════════════════════════════════════════ */
 (function () {
 const ELEVATED = ['ADMIN', 'OWNER', 'CEO', 'COO', 'QA_MGR', 'QC_MGR', 'PR_MGR', 'WH_MGR', 'SE_MGR',
-                  'CU_MGR', 'IR_MGR', 'MU_MGR', 'QP'];
+                  'CU_MGR', 'IR_MGR', 'MU_MGR', 'PC_MGR', 'QP'];
 const EXEC = ['OWNER', 'CEO', 'COO'];
 const st = GF.WWF._dec = GF.WWF._dec || { year: null, req: null, dirs: null, ans: null, busy: false, err: null };
 const isExec = () => EXEC.includes((GF.API.user || {}).role);

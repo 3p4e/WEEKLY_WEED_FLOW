@@ -238,3 +238,29 @@ async def test_issue_number_cannot_be_typed_or_changed(client, admin_headers, or
     r = await client.patch(f"/registers/rows/{r.json()['id']}", json={"data": {"issue": "y", "no": "И-7"}},
                            headers=qc_h)
     assert r.status_code == 200 and r.json()["data"]["no"] == "И-1"
+
+
+def test_procurement_lines_follow_owner_decision_d6():
+    """D6 (17.12.2026): the Procurement manager signs "Procurement Officer";
+    the CEO or the COO signs "Finance"; the CEO line stays CEO (or OWNER).
+    A Procurement manager of another department, and anyone else, cannot."""
+    from app.api.registers import catalogue
+    from app.signoff import lines_for, may_sign
+
+    lines = lines_for(catalogue()["departments"]["procurement"]["sign"])
+    assert [(x["workbook_role"], x["roles"]) for x in lines] == [
+        ("Procurement Officer", ["PC_MGR"]), ("Finance", ["CEO", "COO"]), ("CEO", ["CEO", "OWNER"])]
+    officer, finance, ceo = lines
+    assert may_sign({"role": "PC_MGR", "department_id": "p"}, officer, "procurement", "p")[0]
+    assert not may_sign({"role": "PC_MGR", "department_id": "x"}, officer, "procurement", "p")[0]
+    assert not may_sign({"role": "COO", "department_id": None}, officer, "procurement", "p")[0]
+    assert may_sign({"role": "COO", "department_id": None}, finance, "procurement", "p")[0]
+    assert may_sign({"role": "CEO", "department_id": None}, finance, "procurement", "p")[0]
+    assert not may_sign({"role": "OWNER", "department_id": None}, finance, "procurement", "p")[0]
+    assert not may_sign({"role": "PC_MGR", "department_id": "p"}, finance, "procurement", "p")[0]
+    assert not may_sign({"role": "ADMIN", "department_id": None}, ceo, "procurement", "p")[0]
+
+
+def test_pc_mgr_is_a_department_scoped_manager():
+    from app.roles import CREATABLE_ROLES, DEPT_SCOPED_ROLES, ELEVATED_ROLES
+    assert "PC_MGR" in DEPT_SCOPED_ROLES and "PC_MGR" in ELEVATED_ROLES and "PC_MGR" in CREATABLE_ROLES

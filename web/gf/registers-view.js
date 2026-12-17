@@ -16,7 +16,7 @@
    ════════════════════════════════════════════════════════════════════ */
 (function () {
 const ELEVATED = ['ADMIN', 'OWNER', 'CEO', 'COO', 'QA_MGR', 'QC_MGR', 'PR_MGR', 'WH_MGR', 'SE_MGR',
-                  'CU_MGR', 'IR_MGR', 'MU_MGR', 'QP'];
+                  'CU_MGR', 'IR_MGR', 'MU_MGR', 'PC_MGR', 'QP'];
 const st = GF.WWF._reg = GF.WWF._reg || { dept: null, week: null, data: null, depts: null, err: null, busy: false,
                                          mode: 'weekly', year: null, calc: null };
 // Phase 5: the year documents of the workbooks, next to the weekly registers.

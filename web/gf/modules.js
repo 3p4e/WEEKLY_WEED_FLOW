@@ -6,7 +6,7 @@
 window.GF = window.GF || {};
 
 GF.ALWAYS_FULL_ACCESS_ROLES = new Set(['ADMIN', 'OWNER', 'CEO', 'COO']);
-GF.ELEVATED_MODULE_ROLES = ['ADMIN','OWNER','CEO','COO','QA_MGR','QC_MGR','PR_MGR','WH_MGR','SE_MGR','CU_MGR','IR_MGR','MU_MGR','QP'];
+GF.ELEVATED_MODULE_ROLES = ['ADMIN','OWNER','CEO','COO','QA_MGR','QC_MGR','PR_MGR','WH_MGR','SE_MGR','CU_MGR','IR_MGR','MU_MGR','PC_MGR','QP'];
 
 // i18n helper alias — AL is declared in data.js (already loaded).
 const _AL = typeof AL === 'function' ? AL : (en) => en;
