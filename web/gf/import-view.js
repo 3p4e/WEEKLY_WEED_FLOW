@@ -41,6 +41,15 @@ GF.WWF.runImport = async () => {
   }
   // A department-workbook export (pp-weekly-dept/2, pp-dept-annual/1) goes to
   // /workbook/import: tasks, registers and the archived file in one step.
+  if (payload && payload.format === 'pp-exec-directives/1') {
+    try {
+      const r = await GF.API._req('POST', '/executive/directives-file', payload);
+      out.innerHTML = `<div style="background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:14px 16px;font-size:13px;color:var(--ink)"><b>${AL('Directions loaded', 'Насоките се вчитани')}:</b> ${GF.esc(r.department)} · ${r.year} · ${r.rows} ${AL('rows in the plan\'s management directions', 'редови во насоките од управата')}</div>`;
+    } catch (e) {
+      out.innerHTML = `<div style="color:#E5484D;font-size:13px">${AL('Import failed', 'Увозот не успеа')}: ${GF.esc(e.message)}</div>`;
+    }
+    return;
+  }
   if (payload && typeof payload.format === 'string' && /^pp-(weekly-dept|dept-annual)\//.test(payload.format)) {
     busy.style.display = 'inline';
     try {

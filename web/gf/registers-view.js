@@ -137,6 +137,13 @@ GF.WWF.regFill = async (kind) => {
     GF.WWF.regLoad();
   } catch (e) { GF.toast(e.message, 'error'); }
 };
+GF.WWF.regLoadDirections = async () => {
+  try {
+    const r = await GF.API._req('POST', `/registers/${st.dept}/${st.year}/load-directions`);
+    GF.toast(AL(`${r.rows} directions and decisions up to date`, `${r.rows} насоки и одлуки ажурирани`), 'success');
+    GF.WWF.regLoad();
+  } catch (e) { GF.toast(e.message, 'error'); }
+};
 GF.WWF.regAcceptPlan = async () => {
   if (!confirm(AL(`Accept the plan for ${st.year + 1}? Each roadmap milestone becomes a planned task in the week it starts, with a reminder in the week it is due. Accepting again updates them.`,
                   `Да се прифати планот за ${st.year + 1}? Секој чекор од патоказот станува планирана задача во неделата кога почнува, со потсетник во неделата кога е рокот. Повторно прифаќање ги ажурира.`))) return;
@@ -248,6 +255,7 @@ GF.views.registers = function () {
     let x = sumLine(sec);
     if (def.fill === 'unfinished') x += `<button class="btn btn-sm" style="margin-top:6px" onclick="GF.WWF.regFill('unfinished')">⤓ ${AL(`Add the unfinished tasks and open issues of ${st.year}`, `Додај ги незавршените задачи и отворените проблеми од ${st.year}`)}</button>`;
     if (def.fill === 'workload') x += `<button class="btn btn-sm" style="margin-top:6px" onclick="GF.WWF.regFill('workload')">⤓ ${AL(`Fill ${st.year} from the year's data`, `Пополни ${st.year} од податоците за годината`)}</button>`;
+    if (st.mode === 'plan' && sec.key === 'directions') x += `<button class="btn btn-sm" style="margin-top:6px" onclick="GF.WWF.regLoadDirections()">⬇ ${AL('Load the directions and decisions from management', 'Вчитај ги насоките и одлуките од управата')}</button>`;
     if (st.mode === 'plan' && sec.key === 'roadmap') x += ` <button class="btn btn-sm btn-primary" style="margin-top:6px" onclick="GF.WWF.regAcceptPlan()">✔ ${AL(`Accept the plan for ${st.year + 1}`, `Прифати го планот за ${st.year + 1}`)}</button>`;
     return x;
   };

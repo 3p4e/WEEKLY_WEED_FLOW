@@ -630,6 +630,52 @@ ALTER TABLE ONLY public.events FORCE ROW LEVEL SECURITY;
 
 
 --
+-- Name: exec_decisions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.exec_decisions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    request_key text NOT NULL,
+    request_year integer NOT NULL,
+    department_id uuid,
+    source text NOT NULL,
+    request_text text NOT NULL,
+    decision text NOT NULL,
+    note text,
+    decided_by uuid NOT NULL,
+    decided_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT exec_decisions_decision_check CHECK ((decision = ANY (ARRAY['approved'::text, 'deferred'::text, 'rejected'::text, 'more_info'::text])))
+);
+
+ALTER TABLE ONLY public.exec_decisions FORCE ROW LEVEL SECURITY;
+
+
+--
+-- Name: exec_directives; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.exec_directives (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    department_id uuid,
+    title text NOT NULL,
+    description text,
+    owner_role text,
+    due_date date,
+    priority text DEFAULT 'medium'::text NOT NULL,
+    status text DEFAULT 'open'::text NOT NULL,
+    created_by uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT exec_directives_priority_check CHECK ((priority = ANY (ARRAY['high'::text, 'medium'::text, 'low'::text]))),
+    CONSTRAINT exec_directives_status_check CHECK ((status = ANY (ARRAY['open'::text, 'in_progress'::text, 'completed'::text])))
+);
+
+ALTER TABLE ONLY public.exec_directives FORCE ROW LEVEL SECURITY;
+
+
+--
 -- Name: facility_rooms; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2575,6 +2621,30 @@ ALTER TABLE ONLY public.events
 
 
 --
+-- Name: exec_decisions exec_decisions_org_request_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exec_decisions
+    ADD CONSTRAINT exec_decisions_org_request_key UNIQUE (org_id, request_key);
+
+
+--
+-- Name: exec_decisions exec_decisions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exec_decisions
+    ADD CONSTRAINT exec_decisions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: exec_directives exec_directives_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exec_directives
+    ADD CONSTRAINT exec_directives_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: facility_rooms facility_rooms_org_id_floor_code_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3498,6 +3568,20 @@ CREATE INDEX events_org_dept_created_idx ON public.events USING btree (org_id, d
 
 
 --
+-- Name: exec_decisions_department_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX exec_decisions_department_id_idx ON public.exec_decisions USING btree (department_id);
+
+
+--
+-- Name: exec_directives_department_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX exec_directives_department_id_idx ON public.exec_directives USING btree (department_id);
+
+
+--
 -- Name: facility_rooms_department_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4310,6 +4394,20 @@ CREATE TRIGGER audit_document_signoffs AFTER INSERT OR DELETE OR UPDATE ON publi
 
 
 --
+-- Name: exec_decisions audit_exec_decisions; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_exec_decisions AFTER INSERT OR DELETE OR UPDATE ON public.exec_decisions FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
+
+
+--
+-- Name: exec_directives audit_exec_directives; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER audit_exec_directives AFTER INSERT OR DELETE OR UPDATE ON public.exec_directives FOR EACH ROW EXECUTE FUNCTION app.fn_audit_row();
+
+
+--
 -- Name: facility_rooms audit_facility_rooms; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -4899,6 +4997,22 @@ ALTER TABLE ONLY public.document_signoffs
 
 ALTER TABLE ONLY public.document_signoffs
     ADD CONSTRAINT document_signoffs_document_id_fkey FOREIGN KEY (document_id) REFERENCES public.weekly_documents(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: exec_decisions exec_decisions_department_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exec_decisions
+    ADD CONSTRAINT exec_decisions_department_id_fkey FOREIGN KEY (department_id) REFERENCES public.departments(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: exec_directives exec_directives_department_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.exec_directives
+    ADD CONSTRAINT exec_directives_department_id_fkey FOREIGN KEY (department_id) REFERENCES public.departments(id) ON DELETE RESTRICT;
 
 
 --
@@ -5792,6 +5906,18 @@ CREATE POLICY events_read ON public.events FOR SELECT USING ((org_id = app.curre
 
 
 --
+-- Name: exec_decisions; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.exec_decisions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: exec_directives; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.exec_directives ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: facility_rooms; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -5971,6 +6097,20 @@ CREATE POLICY org_isolation ON public.department_sections USING ((org_id = app.c
 --
 
 CREATE POLICY org_isolation ON public.departments USING ((org_id = app.current_org_id())) WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
+-- Name: exec_decisions org_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation ON public.exec_decisions USING ((org_id = app.current_org_id())) WITH CHECK ((org_id = app.current_org_id()));
+
+
+--
+-- Name: exec_directives org_isolation; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY org_isolation ON public.exec_directives USING ((org_id = app.current_org_id())) WITH CHECK ((org_id = app.current_org_id()));
 
 
 --

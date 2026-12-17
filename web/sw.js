@@ -9,7 +9,7 @@
    tests/frontend/fixtures/shell-hash.json and fails when the shell changed
    under an unchanged VERSION (regenerate the fixture with
    `node tests/frontend/helpers/shell-hash.js --write`). */
-const VERSION = 'wwf-shell-v3.114.0';
+const VERSION = 'wwf-shell-v3.115.0';
 
 const SHELL = [
   '/',
@@ -19,7 +19,7 @@ const SHELL = [
   '/gf/boot-guard.js', '/gf/data.js', '/gf/core.js', '/gf/render.js', '/gf/voice.js',
   '/gf/export.js', '/gf/views.js', '/gf/cmdk.js', '/gf/calendar-view.js', '/gf/workload-view.js', '/gf/leaf-fx.js', '/gf/assistant.js', '/gf/blaze.js', '/gf/main.js',
   '/gf/api.js', '/gf/demo.js', '/gf/integrate.js', '/gf/audit-view.js', '/gf/collab.js', '/gf/task-extras.js', '/gf/worklog.js', '/gf/task-detail-view.js',
-  '/gf/report-view.js', '/gf/document-view.js', '/gf/execreport-view.js', '/gf/import-view.js', '/gf/registers-view.js', '/gf/signoff-view.js', '/gf/intake-view.js', '/gf/search-view.js',
+  '/gf/report-view.js', '/gf/document-view.js', '/gf/execreport-view.js', '/gf/import-view.js', '/gf/registers-view.js', '/gf/signoff-view.js', '/gf/decisions-view.js', '/gf/intake-view.js', '/gf/search-view.js',
   '/gf/modules.js', '/gf/dept-templates.js', '/gf/depthome-view.js', '/gf/notifications-view.js', '/gf/facility-view.js', '/gf/cultivation-view.js', '/gf/propagation-view.js', '/gf/harvest-view.js', '/gf/irrigation-view.js', '/gf/decon-view.js', '/gf/waste-view.js', '/gf/approvals-view.js', '/gf/myday-view.js', '/gf/analytics-view.js', '/gf/auditprep-view.js', '/gf/qmsstudio-view.js', '/gf/qcspec-view.js', '/gf/qcpotency-view.js', '/gf/qclab-view.js', '/gf/qcregister-view.js', '/gf/qcgenealogy-view.js', '/gf/qcsample-view.js', '/gf/qccoa-view.js', '/gf/qcoos-view.js', '/gf/qcecoa-view.js', '/gf/qccustody-view.js', '/gf/qcleaves-view.js', '/gf/chooser.js', '/gf/datepicker.js', '/gf/codefield.js', '/gf/tweaks-vanilla.js',
   // 3D-leaf splash/login entry (self-hosted three.js + mesh)
   '/gf/vendor/three.min.js', '/gf/leaf3d.js', '/gf/entry.js', '/assets/pp-leaf-3d.obj',
@@ -37,7 +37,7 @@ const SHELL = [
 // next deploy. `decon` was missing here while live in production for exactly
 // that reason, so tests/frontend/sw-api-routes.test.js now compares the two
 // lists and fails on any drift.
-const API_RE = /^\/(auth|departments|weeks|tasks|sessions|capture|intake|ai|audit|reports|notifications|activity|handoffs|facility|cultivation|decon|waste|approvals|qms|qc|demo|workbook|registers|health)(\/|$|\?)/;
+const API_RE = /^\/(auth|departments|weeks|tasks|sessions|capture|intake|ai|audit|reports|notifications|activity|handoffs|facility|cultivation|decon|waste|approvals|qms|qc|demo|workbook|registers|executive|health)(\/|$|\?)/;
 
 self.addEventListener('install', (e) => {
   // cache: 'reload' bypasses the HTTP cache on install. nginx serves js/css

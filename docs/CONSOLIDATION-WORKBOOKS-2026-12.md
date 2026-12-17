@@ -252,9 +252,45 @@ data model and need the owner decisions in §7 first.
     proxied neither by nginx (production and e2e) nor treated as API by the service
     worker. Every Phase 1–5 call from the app would have answered 405 in production.
     The guard test `sw-api-routes.test.js` read only `api.js`; it now reads every view.
-- **Phase 6: Executive loop.**
-  - Directives and decisions from the executive back to the departments, visible in the
-    department's plan.
+- **Phase 6: Executive loop (done on this branch).**
+  - **What the workbooks do.** The executive workbook collects every department's requests
+    (weekly issues, the annual "decisions needed", the plan's recommendations), the
+    executive decides each one (approved / deferred / rejected / more information needed) and
+    gives directives to one department or to all of them. A `pp-exec-directives/1` file then
+    carries both back to each department, whose plan has a "Management directions" section
+    where the department writes its answer and the state.
+  - **Tables (migration 0076).** `exec_directives` (target department or NULL = all, owner
+    role, due date, priority, status open/in progress/completed) and `exec_decisions` (one
+    row per request key per organisation, the year the request belongs to, the decision and
+    a note). Both are org-isolated with forced RLS and carry the audit trigger.
+  - **Requests are derived, not copied.** `GET /executive/requests?year=` reads them from
+    the registers each time: a weekly issue is keyed `i:<dept>:iss:<row_ref>`, a text line in
+    annual.decisions / plan.p_rec / ops.recommend `i:<dept>:<mode>.<section>:<row_ref>:<n>`.
+    A decision whose request has since been removed is still listed, marked as an orphan.
+    Department managers see their own department's requests and decisions, read-only.
+  - **The loop closes in the department's plan.** A decision or a new directive writes rows
+    `dec:<key>` / `dir:<id>` into that department's plan.directions for the year, through
+    the same upsert the import uses. The department's answer and state are never
+    overwritten, so a re-decision or an edited directive updates the text only. The
+    department can also pull them itself ("Load the directions and decisions from
+    management") or import a `pp-exec-directives/1` file. `GET /executive/directions` gives
+    the executive every answer in one table.
+  - **Screen.** "Decisions" in the analytics group (executives and managers), with decision
+    selects, the directive form, the directive list with status, and the answers table.
+    Notifications `exec_decision` and `exec_directive` go to the department's managers.
+  - **Proxy.** `/executive` is added to both nginx configurations and to the service worker's
+    API list (the guard test scans every `_req` call).
+  - **Tests.** `test_execloop.py` (4), `decisions-view.test.js` (2); neighbouring backend
+    suites, frontend 810/810 and e2e 16/16 green.
+  - **Second opinion.** The diff was reviewed by `qwen/qwen4-35b-a3b` through
+    `ops/agent/nim.py`. 2 of 9 findings were real and are fixed: a directive id interpolated
+    into an inline handler (now passed through `data-id`, since entity-escaping does not
+    protect a JS string inside an attribute) and an unbounded year stepper. Rejected with
+    reasons: cross-org/department leaks (forced RLS on all four tables; a manager's request
+    list is scoped before decisions are attached), lost answers under concurrency
+    (`ON CONFLICT DO UPDATE` locks and reads the latest committed row), answer overwrite on
+    import (the overlay keeps the existing answer), sub-department targeting (workbooks
+    exist per top-level department by design).
 - **Phase 7: Assistant actions.**
   - A server-side "propose → confirm" flow for row edits over the Letta bindings, keeping
     keys off the browser.

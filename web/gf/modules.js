@@ -76,7 +76,7 @@ GF.MODULES = [
     desc:  () => _AL('Reports, workload, executive overview', 'Извештаи, оптовареност, извршен преглед'),
     roles: GF.ELEVATED_MODULE_ROLES.slice(),
     defaultView: () => 'analytics',
-    keys: ['analytics', 'execreport', 'workload', 'exec'],
+    keys: ['analytics', 'execreport', 'decisions', 'workload', 'exec'],
   },
 ];
 
@@ -92,7 +92,7 @@ GF.VIEW_LABEL_KEY = {
   depthome:'dept_home', mywork:'my_week', board:'board', timeline:'timeline',
   calendar:'calendar', myday:'my_day', team:'team', coord:'coordination',
   dash:'dashboard', report:'report', inbox:'inbox', search:'search',
-  import:'import', intake:'intake', registers:'registers', signoffs:'signoffs',
+  import:'import', intake:'intake', registers:'registers', signoffs:'signoffs', decisions:'decisions',
   qccoa:'coa', qcregister:'register', qcsample:'qc_sample', qclab:'qc_lab',
   qcspec:'qc_spec', qcpotency:'potency', qcleaves:'qc_leaves',
   qccustody:'custody', qcecoa:'ecoa', qcoos:'oos', qcgenealogy:'genealogy',

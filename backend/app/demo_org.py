@@ -55,7 +55,7 @@ _RESET_LOCK_KEY = 771_2026
 # tests/test_demo_wipe_coverage.py now enumerates the database instead of
 # trusting the list, and fails the moment a new org-scoped table escapes it.
 _TASKS_WIPE_ORDER = (
-    "ai_agent_bindings", "ai_pins", "document_signoffs", "document_events", "weekly_documents", "workbook_imports", "register_rows", "department_sections",
+    "ai_agent_bindings", "ai_pins", "exec_decisions", "exec_directives", "document_signoffs", "document_events", "weekly_documents", "workbook_imports", "register_rows", "department_sections",
     "handoffs",
     "notifications", "events",
     "task_comments", "task_workflow_events", "task_assignees", "task_links",
