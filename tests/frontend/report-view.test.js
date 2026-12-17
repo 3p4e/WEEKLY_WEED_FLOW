@@ -207,3 +207,24 @@ test('the overdue list counts days late with GF.daysSince from the facility toda
   assert.doesNotMatch(html, /NaN/);
   h.close();
 });
+
+// A base operator cannot use the weekly_summary AI function (backend
+// FUNCTION_ROLES: elevated roles only), so opening Report must not ask for it:
+// the walkthrough of every role found a refused POST /ai/weekly_summary (403)
+// on every open of the view for USER.
+test('the AI summary is not requested for base staff, and still is for a manager', async () => {
+  const run = async (role) => {
+    const h = loadReportView();
+    const w = h.window;
+    const calls = [];
+    w.GF.API.user = { id: 'u1', role };
+    w.GF.API.ai = (fn) => { calls.push(fn); return Promise.resolve({ available: false }); };
+    w.GF.WWF._report = Object.assign(w.GF.WWF._report || {}, { data: baseReportData([]), mode: 'report' });
+    await w.GF.WWF._loadAiInsights();
+    const out = { calls, aiLoading: w.GF.WWF._report.aiLoading };
+    h.close();
+    return out;
+  };
+  assert.deepEqual(await run('USER'), { calls: [], aiLoading: false });
+  assert.deepEqual((await run('QC_MGR')).calls, ['weekly_summary']);
+});

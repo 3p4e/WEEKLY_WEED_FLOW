@@ -58,3 +58,15 @@ against the real response shape. Fixed in `backend/app/db.py` (a
 `set_type_codec` on jsonb) — see `backend/tests/test_tasks.py`'s
 `test_progress_notes_is_a_real_list_not_a_json_string` for the pytest-level
 regression pin now that the shape is known.
+
+## Exploratory sweeps (not part of CI)
+
+- `node audit-roles.cjs` — signs in as every role (ADMIN, OWNER, CEO, COO, QA/QC/PR/WH/SE/CU/IR/MU/PC
+  managers, QP, USER), opens every module and every item of the left rail, and writes
+  `OUT/audit.json` (rail layout, console errors, failed requests, empty or broken screens)
+  plus a screenshot per screen. Start the backend and nginx first (`bash
+  ../../backend/scripts/run_e2e_backend.sh` and `bash start-nginx.sh`, both in the
+  background). `ROLES=QC_MGR,USER` limits the roles; `OUT=…` sets the folder. Takes
+  about 20 minutes for all 15 roles. Do not edit `web/` while it runs: nginx serves the
+  files live.
+- `tests/workbook-journey.spec.js` is the CI-run counterpart for the workbook features.

@@ -1,4 +1,141 @@
-# Session handoff — where things stand (2026-09-27 14:00 UTC)
+# Session handoff — where things stand (2026-12-17 22:00 UTC)
+
+**Read this section first; the sections below it are the 2026-09-27 handoff, kept
+because production still runs what they describe.** Read `CLAUDE.md` first (access
+rules, deploy procedure, helpers). Anything here that disagrees with the live
+system loses: check GitHub and the host before acting on it.
+
+## What happened on 2026-12-17
+
+The owner asked to bring WWF up to the standard of the department workbooks
+(CoA_TRACK `docs/departments/workbook`, built `pp-weekly-dept/2`,
+`pp-dept-annual/1`, `pp-exec-directives/1`). The plan, the per-workbook feature
+inventory and every decision are in `docs/CONSOLIDATION-WORKBOOKS-2026-12.md` and
+`docs/WORKBOOK-FEATURE-INVENTORY-2026-12.md`. Delivered in PR #58, **merged to
+`main` as `651949e`** (squash):
+
+| Phase | What WWF does now | Migration |
+| --- | --- | --- |
+| 1 | Imports workbook files (`POST /workbook/import`) | 0072 |
+| 2 | The nine workbook departments (adds `qp`, `procurement`) and the R14 week (Sat→Fri) | 0073 |
+| 3 | Department registers: the workbooks' own sections, per department and ISO week | 0074 |
+| 4 | Three-step authenticated sign-off (prepared / reviewed / approved); issue numbers (И-n), carry-over | 0075 |
+| 5 | Year documents (annual, operational, plan) with the workbook calculations | — |
+| 6 | Executive loop: requests → decisions → directives → the department's plan | 0076 |
+| 7 | Register assistant: the model proposes row changes, a person ticks, applies, undoes | 0077 |
+| — | Cultivation and drying plan calculators, ported from the workbooks and proved equal to them | — |
+| — | Plan steps of a week → WWF tasks | — |
+| D6 | Role `PC_MGR` (Procurement manager) signs "Procurement Officer"; CEO or COO signs "Finance" | users 0014, tasks 0078 |
+
+Also: the workbooks' Blaze button, docked under the rail (`web/gf/blaze.js`).
+
+## Navigation and the hidden QMS builder (this session, after #58)
+
+- **QMS builder hidden, nothing retired.** The owner decided (17.12.2026) that the QC
+  LIMS stays for its department, and that only the Document Engine wizard ("QMS
+  Studio" / "Create", `qmsstudio`) is hidden. It is out of every module's key list, so
+  the rail, the command palette and search never offer it and a stale view key is
+  bounced (`GF.keyVisibleNow` fails closed). The view, the `/qms/studio/*` proxy and
+  DocEngine are untouched; bringing it back = add `'qmsstudio'` to the `qc` module's
+  `keys` and `groups`, and un-skip the test in `web/e2e/tests/qms-studio.spec.js`.
+  The CoQ certificate pipeline in the QC Certificates screen still uses DocEngine.
+- **QMS elements live inside the departments** (the workbooks carry them): QA has
+  Deviations, CAPA, Change control, Document control, Audits and training; QC
+  Deviations and OOS; QP review of deviations, complaints and recalls; Procurement
+  supplier qualification; Maintenance calibration; Production cleaning. All are in the
+  **Department registers** screen.
+- **The rail is declarative.** `GF.MODULES[].groups` in `web/gf/modules.js` says which
+  group an item is in and in what order; `GF.layoutNav()` lays the rail out after the
+  views have inserted themselves (the old anchor mechanism, `_registerFullPageView`
+  `insertBefore`, still places items first). Items no group claims land under "More" and
+  a test keeps that empty. New view → add its key to its module's `keys` **and** a group.
+- Groups now: *Work* / *Team & approvals* / *Reports & records* / *Add data* /
+  *System* (tasks); *Release & certificates* / *Samples & testing* / *Specifications* /
+  *Traceability* (Quality Control); *Grow & harvest* / *Premises*; *Biosecurity*;
+  *Audit*; *Overview & decisions*. Before: a "QMS STUDIO" label over all eleven QC
+  screens, a "FLOOR" label over Audit and Biosecurity, nine unrelated items under
+  "Management".
+- A person who can open one module (an operator) no longer gets the mandatory module
+  picker. The header module button remains the persistent switcher.
+- "Registers" is now **Department registers**; the registers button that proposes
+  changes is **Propose changes** (the header's own "Assistant" is a different tool).
+- Research behind the grouping (SAP, Atlassian, Apple, NN/g guidance: group by task,
+  users' vocabulary, titled groups, stable navigation) and two NVIDIA model critiques
+  are summarised in `docs/CONSOLIDATION-WORKBOOKS-2026-12.md` §8.
+
+## What is NOT deployed, and what blocks it
+
+- **Production is down** (watchdog 2026-12-17 16:55 UTC: `wwf-db-users`,
+  `wwf-db-tasks`, `wwf-docengine`, `wwf-db-backup` not found, `/health/ready` 404).
+  This is owner decision 1 (restore the KVM4 database containers). The scheduled
+  "Production liveness" check is red on every branch until then; it is not a test of
+  any branch.
+- Nothing in #58 or after is deployed. Last known production: tasks **0069**, users
+  **0012** (see the September section). The code is at tasks **0078** and users
+  **0014**. Deploy per `CLAUDE.md` ("Deploying without Actions"), service by service:
+  **backend and frontend change; DocEngine is unchanged by this work.** Snapshot both
+  DBs, migrate both chains **before** swapping images, read the running tags off the
+  host first.
+- After a deploy the owner still has to: give the Procurement manager's account the role
+  "Procurement Manager" and the department Procurement; bind the AI function
+  `register_assist` to a Letta agent (Settings → AI) or the "Propose changes" button
+  only says it is not set up.
+
+## Git facts that will bite
+
+- The repo's **default branch is still `claude/weekly-read-flow-setup-yft7if`**, not
+  `main`; PRs target `main`. Do not force-push that branch. After a squash merge, bring
+  `main` into it (`git merge origin/main`) instead of resetting it.
+- Open PRs #53, #55, #57 are other people's branches: do not push to them.
+- GitHub from this environment: `gh api` REST only (no GraphQL, no `gh pr`); PR
+  operations that need GraphQL are under `gh api repos/{o}/{r}/pulls/{n}/ccr/...`.
+
+## How to test (all of this was run on 2026-12-17)
+
+- Frontend: `cd tests/frontend && npm test` (826).
+- Backend: Postgres 16 is reaped when idle (`sudo pg_ctlcluster 16 main start`). Use the
+  DB pairs `wwf_{users,tasks}_test_{a,b}` for parallel runs; migrate as `postgres`.
+  A test DB with no `alembic_version` must be `alembic stamp`ed first.
+- Browser: `cd web/e2e && PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium npx
+  playwright test --trace off` (needs `backend/.venv` → the venv and nginx installed).
+  `tests/workbook-journey.spec.js` drives the workbook features end to end.
+- **Every role, every screen:** `node web/e2e/audit-roles.cjs` (start the backend and
+  nginx first, see `web/e2e/README.md`). It signs in as all 15 roles, opens every
+  module and every rail item, and records rail layout, console errors, failed requests
+  and empty or broken screens in `OUT/audit.json` plus screenshots. Last run: 15
+  roles, 498 screens, no empty screen, no uncaught error, no raw error text.
+  Known noise: `404 GET /reports/documents` is the designed "nothing compiled yet"
+  state; the two `ERR_FAILED` at login are the harness aborting Google Fonts.
+- Schema files: regenerate `backend/schema.{tasks,users}.sql` from a fresh alembic
+  build (see CLAUDE.md), verify with a 0-line diff against a schema-loaded DB.
+
+## Delegation to NVIDIA NIM (CLAUDE.md ruling) — what to expect
+
+`python3 ops/agent/nim.py`. Used for test drafts, ports, UI drafts and second-opinion
+reviews; every draft needed review. Error classes seen: Python half-to-even rounding
+instead of JavaScript `Math.round`, numbers written as `10.0`, missing imports, wrong
+loader APIs in tests, DOM nodes where HTML was asked for, mixed Latin/Cyrillic in
+Macedonian, review findings that ignore forced RLS or a deliberate design. What worked:
+**differential testing** — the workbook's own JavaScript and the Python port run on the
+same scenarios (`backend/tests/test_plan_ports.py`, fixtures in `tests/fixtures/plans`).
+
+## Open items
+
+1. Owner decision 1: restore production, then deploy (above).
+2. **Overlap to decide:** the QC LIMS has its own OOS & CAPA, custody and certificate
+   records, and the workbooks' QA and QC registers carry CAPA, Deviations and OOS rows
+   as well. Two records of the same thing; which is authoritative is the owner's call.
+3. The workbooks' SVG room maps are not drawn (gantt and check show the same plan).
+4. Staff lines (Warehouse Keeper, Fertigation Technician) are signed by their managers.
+5. The test-account provisioning script covers the original seven departments only.
+6. Reconsider the default branch (`main`).
+7. "Open Brain": no such tool is connected to the agent session; see
+   `docs/CAPTURE-2026-12-17.md` for a paste-ready capture.
+
+---
+
+# Earlier handoff (2026-09-27)
+
 
 Written so a new agent session can pick up without the long-running session's
 history. Read `CLAUDE.md` first (access rules, deploy procedure, helpers), then

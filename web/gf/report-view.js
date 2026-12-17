@@ -73,6 +73,10 @@ GF.WWF.loadReport = async () => {
 GF.WWF._loadAiInsights = async () => {
   const st = GF.WWF._report;
   if (!st.data) return;
+  // weekly_summary is an elevated-role AI function (backend FUNCTION_ROLES): for
+  // base staff the call can only be refused (403), on every open of this view.
+  const role = (GF.API && GF.API.user || {}).role;
+  if (!role || role === 'USER') { st.aiInsights = null; st.aiLoading = false; return; }
   st.aiLoading = true;
   const my = (st.lseq = (st.lseq || 0) + 1);
   const el = GF.$('report-ai');
