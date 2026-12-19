@@ -8,7 +8,7 @@
    the Approvals view uses (the `mine` list is role-free). */
 
 (function () {
-  GF.WWF._myday = { acks: null };
+  GF.WWF._myday = { acks: null, week: null, weekAt: 0 };
 
   const meId = () => (GF.API.user || {}).id;
   const myTasks = () => {
@@ -61,6 +61,105 @@
     if (GF.state.view === 'myday') GF.render.all();
   };
 
+  // "This week" (GET /me/week): what is mine across the week, in one place —
+  // overdue and blocked tasks of any week, the reports waiting for my
+  // signature, and my department's report as steps. It only reads and links;
+  // every action stays on the screen that owns it. Re-read after a minute so
+  // the panel is current when a person comes back to it.
+  const loadWeek = async () => {
+    const st = GF.WWF._myday;
+    st.weekAt = Date.now();
+    try { st.week = await GF.API._req('GET', '/me/week'); } catch (e) { st.week = st.week || false; }
+    if (['myday', 'depthome', 'exec'].includes(GF.state.view)) GF.render.all();
+  };
+  // The same panel on the department home and the executive overview: it is read (again after a
+  // minute) by whichever of the three screens is open.
+  GF.WWF.weekPanel = (extra) => {
+    const st = GF.WWF._myday;
+    if (GF.API.token && Date.now() - st.weekAt > 60000) loadWeek();
+    return weekBlock(st.week, extra || '');
+  };
+  // the workbooks write labels as "Macedonian | English"
+  const bi = (x) => { const p = String(x || '').split(' | '); return p.length === 2 ? (GF.state.lang === 'mk' ? p[0] : p[1]) : String(x || ''); };
+  // "Prepared (QC Manager)" → "QC Manager": the step already says what is done, the line says by whom
+  const who = (label) => { const t = bi(label), m = /\(([^()]+)\)\s*$/.exec(t); return m ? m[1] : t; };
+  const dm = (iso) => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : '';
+  // extra: tiles the calling screen adds (My Day: acknowledgements waiting)
+  const weekBlock = (w, extra) => {
+    if (!w) return extra ? `<div class="gf-tiles" id="md-tiles">${extra}</div>` : '';
+    // What needs the person, as tiles (design: docs/DESIGN-SYSTEMS-2026-12.md): each tile names
+    // the count, what it is, and its own action. A tile with nothing in it is not shown.
+    const tile = (view, n, tone, en, mk, sub, goEn, goMk) => n ? `<button type="button" class="gf-tile${tone ? ' gf-tile--' + tone : ''}" data-mw="${view}"
+        onclick="GF.setView('${view}')"><span class="n">${n}</span><span class="t">${AL(en, mk)}</span>${sub ? `<span class="s">${sub}</span>` : ''}
+        <span class="go">${AL(goEn, goMk)} →</span></button>` : '';
+    const sig = (w.signatures || []).length;
+    const chips = [
+      tile('mywork', w.tasks.overdue, 'bad', 'Tasks past their date', 'Задачи со поминат рок',
+        w.tasks.blocked ? `${w.tasks.blocked} ${AL('blocked', 'блокирани')}` : '', 'Open them', 'Отвори ги'),
+      !w.tasks.overdue ? tile('mywork', w.tasks.blocked, 'bad', 'Blocked tasks', 'Блокирани задачи', '', 'Open them', 'Отвори ги') : '',
+      tile('signoffs', sig, 'warn', sig === 1 ? 'Report awaiting your signature' : 'Reports awaiting your signature',
+        sig === 1 ? 'Извештај чека ваш потпис' : 'Извештаи чекаат ваш потпис', '', 'Review and sign', 'Прегледај и потпиши'),
+      tile('mywork', w.tasks.due_today, '', 'Due today', 'Рок денес', '', 'See today', 'Види денес'),
+    ].join('') + (extra || '');
+    // executives: the week across the departments, and what waits for their decision
+    let exec = '';
+    const x = w.executive;
+    if (x) {
+      const late = (x.not_submitted || []).map(d => GF.esc(AL(d.name, d.name_mk || d.name))).join(', ');
+      const overdue = (x.late || []).map(d => GF.esc(AL(d.name, d.name_mk || d.name))).join(', ');   // deadline passed
+      exec = `<div id="mw-exec" style="margin-top:8px;font-size:12.5px;color:var(--ink-2)">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <span><b>${x.submitted}</b> / ${x.departments} ${AL('departments have submitted', 'сектори поднеле')} · <b>${x.approved}</b> ${AL('approved', 'одобрени')}</span>
+            ${x.undecided ? `<button class="btn btn-sm" data-mw="decisions" style="border-color:var(--amber);color:var(--amber)" onclick="GF.setView('decisions')"><b>${x.undecided}</b> ${AL('requests waiting for a decision', 'барања чекаат одлука')}</button>` : ''}
+            <button class="btn btn-sm" data-mw-act="execreport" onclick="GF.setView('execreport')">${AL('Open the executive report', 'Отвори го извршниот извештај')}</button>
+          </div>
+          ${late && !(x.late_is_this_week && overdue) ? `<div style="margin-top:4px;color:var(--ink-3)">${AL('Not submitted yet', 'Сè уште не поднеле')}: ${late}</div>` : ''}
+          ${overdue ? `<div id="mw-exec-late" style="margin-top:4px;color:var(--red);font-weight:600">${AL('Late', 'Доцнат')} (${GF.esc(x.late_week)}): ${overdue}</div>` : ''}
+        </div>`;
+    }
+    let steps = '';
+    const r = w.report;
+    if (r) {
+      const names = { prepared: AL('Prepared', 'Подготвено'), reviewed: AL('Reviewed', 'Прегледано'), approved: AL('Approved', 'Одобрено') };
+      const filled = r.rows > 0 || r.status !== 'none';
+      const list = [{ t: AL('Fill the registers', 'Пополнете ги регистрите'), done: filled, sub: r.rows ? `${r.rows} ${AL('rows', 'редови')}` : '' }]
+        .concat(r.steps
+          ? r.steps.map(x => ({ t: names[x.step] || x.step, done: !!x.signed_by, sub: GF.esc(x.signed_by || who(x.label)), next: r.next === x.step }))
+          : [{ t: AL('Submitted', 'Поднесено'), done: r.status === 'locked', sub: '', next: r.status === 'draft' }]);
+      if (!filled) list[0].next = true;
+      const action = !filled || r.status === 'none'
+        ? `<button class="btn btn-sm btn-primary" data-mw-act="registers" onclick="GF.setView('registers')">${AL('Open the registers', 'Отвори ги регистрите')}</button>
+           <button class="btn btn-sm" data-mw-act="report" onclick="GF.setView('report')">${AL('Open the report', 'Отвори го извештајот')}</button>`
+        : r.mine ? `<button class="btn btn-sm btn-primary" data-mw-act="sign" onclick="GF.setView('signoffs')">${AL('Sign your line', 'Потпишете го вашиот ред')}</button>`
+        : r.next ? `<span style="font-size:12px;color:var(--ink-3)">${AL('Waiting for', 'Се чека')}: ${GF.esc(who((r.steps.find(x => x.step === r.next) || {}).label))}</span>`
+        : `<span style="font-size:12px;color:var(--green)">✓ ${AL('This week\'s report is complete', 'Извештајот за оваа недела е завршен')}</span>`;
+      // "This week so far": the share of the report's steps that are done, as a
+      // segmented bar each design system draws its own way (gf/anatomy.css .ds-seg).
+      const doneN = list.filter(x => x.done).length;
+      const pct = Math.round(100 * doneN / list.length);
+      const bar = `<div class="gf-progress" id="md-progress"><span class="l">${AL('This week so far', 'Оваа недела досега')}</span>
+          <div class="ds-seg" data-n="${Math.round(20 * doneN / list.length)}"></div><span class="p">${pct}%</span></div>`;
+      steps = bar + `<ol class="gf-steps">${list.map((x, i) => `
+          <li class="gf-step" data-done="${x.done ? 1 : 0}" data-next="${x.next && !x.done ? 1 : 0}"><span class="dot" aria-hidden="true">${x.done ? '✓' : i + 1}</span>
+            <span><span class="t">${x.t}</span><br><span class="s">${x.next && !x.done ? AL('Your turn', 'Ваш ред') + (x.sub ? ' · ' + x.sub : '') : (x.sub || '')}</span></span>
+          </li>`).join('')}</ol>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${action}</div>`;
+      // Friday 14:00 has passed without a submitted report: this week's, or last week's still open
+      if (r.late) steps = `<div id="mw-late" style="margin-top:8px;color:var(--red);font-weight:600;font-size:12.5px">⚠ ${AL('This week\'s report is late — it was due on Friday by 14:00', 'Извештајот за оваа недела доцни — рокот беше петок до 14:00')}</div>` + steps;
+      else if (r.last_week) steps = `<div id="mw-late" style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--red);font-weight:600;font-size:12.5px">⚠ ${AL(`Last week's report (${r.last_week.period}) was not submitted`, `Извештајот од минатата недела (${r.last_week.period}) не е поднесен`)}
+          <button class="btn btn-sm" data-mw-act="lastweek" onclick="GF.setView('report')">${AL('Open the report', 'Отвори го извештајот')}</button></div>` + steps;
+    }
+    if (!chips && !steps && !exec) return '';
+    if (!steps && !exec) return `<div class="gf-tiles" id="md-tiles">${chips}</div>`;
+    return `${chips ? `<div class="gf-tiles" id="md-tiles">${chips}</div>` : ''}<div class="panel" id="md-week" style="margin-bottom:12px">
+        <div class="panel-head"><span class="ttl">${AL('This week', 'Оваа недела')}</span>
+          <span class="cnt" title="${AL('The report is due on Friday by 14:00', 'Извештајот се поднесува во петок до 14:00')}">${AL('report due', 'извештај до')} ${dm(w.deadline)} 14:00</span></div>
+        <div class="panel-body" style="padding:8px 14px 12px">
+          ${steps}${exec}
+        </div>
+      </div>`;
+  };
+
   GF.views.myday = () => {
     const st = GF.WWF._myday;
     if (st.acks === null) { st.acks = undefined; loadAcks(); }
@@ -70,7 +169,6 @@
       .sort((a, b) => ['critical', 'high', 'medium', 'low'].indexOf(a.pr) - ['critical', 'high', 'medium', 'low'].indexOf(b.pr));
     const done = mine.filter(t => isToday(t) && doneToday(t));
     const acks = Array.isArray(st.acks) ? st.acks : [];
-    const kpi = (v, l, c) => `<div class="kpi"><div class="kpi-v" style="color:${c}">${v}</div><div class="kpi-l">${l}</div></div>`;
 
     // ── Greeting hero (evolves the plain view-head for this personal screen,
     //    mirroring mockup my-day.html): time-of-day greeting + the current
@@ -138,7 +236,7 @@
       strip = `<div class="md-strip">${cells}</div>`;
     }
     const ackBlock = acks.length ? `
-      <div class="panel" style="margin-bottom:12px">
+      <div class="panel" id="md-acks" style="margin-bottom:12px">
         <div class="panel-head"><span class="ttl">${AL('Awaiting your acknowledgment', 'Чека ваша потврда')}</span><span class="cnt">${acks.length}</span></div>
         <div class="panel-body" style="padding:6px 14px 12px">${acks.map(x => `
           <div class="apv-row">
@@ -150,12 +248,9 @@
           </div>`).join('')}</div>
       </div>` : '';
     return hero + strip + `
-      <div class="dash-kpis">
-        ${kpi(open.length, AL('Open today', 'Отворени денес'), open.length ? 'var(--orange)' : 'var(--green)')}
-        ${kpi(done.length, GF.t('done_count'), 'var(--green)')}
-        ${kpi(acks.length, AL('To acknowledge', 'За потврда'), acks.length ? 'var(--amber)' : 'var(--green)')}
-        ${kpi(mine.filter(t => t.status === 'stuck').length, GF.t('stuck'), 'var(--red)')}
-      </div>
+      ${GF.WWF.weekPanel(acks.length ? `<button type="button" class="gf-tile gf-tile--warn" data-mw="acks"
+          onclick="document.getElementById('md-acks').scrollIntoView({behavior:'smooth'})"><span class="n">${acks.length}</span>
+          <span class="t">${AL('Waiting for your acknowledgement', 'Чекаат ваша потврда')}</span><span class="go">${AL('Accept or decline', 'Прифати или одбиј')} →</span></button>` : '')}
       ${ackBlock}
       <div class="panel">
         <div class="panel-head"><span class="ttl">${AL('Today', 'Денес')} · ${GF.dayLabel(GF.todayDay)}</span><span class="cnt">${open.length}</span></div>

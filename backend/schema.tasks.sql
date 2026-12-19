@@ -2020,7 +2020,7 @@ CREATE TABLE public.register_rows (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT register_rows_period_check CHECK ((period_key ~ '^[0-9]{4}(-W[0-9]{2})?$'::text)),
-    CONSTRAINT register_rows_source_check CHECK ((source = ANY (ARRAY['app'::text, 'workbook'::text])))
+    CONSTRAINT register_rows_source_check CHECK ((source = ANY (ARRAY['app'::text, 'workbook'::text, 'system'::text])))
 );
 
 ALTER TABLE ONLY public.register_rows FORCE ROW LEVEL SECURITY;

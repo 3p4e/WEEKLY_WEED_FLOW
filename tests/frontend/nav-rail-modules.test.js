@@ -59,7 +59,8 @@ test('the analytics rail lists them under an Analytics group, for a role that ma
   const { keys, groups } = await rail('coo', 'analytics');
   assert.ok(groups.includes('Analytics'), 'the module has its own group label');
   assert.deepEqual(keys.filter(k => k === 'exec' || k === 'workload'), ['exec', 'workload']);
-  assert.ok(!keys.includes('mywork'), 'task-module items stay out of the analytics rail');
+  assert.ok(!keys.includes('board'), 'task-module areas stay out of the analytics rail');
+  assert.ok(keys.includes('mywork'), 'My work is in the primary rail of every module (2026-12-19)');
 });
 
 test('the gates travel with the items: a manager gets Workload but not the Executive overview', async () => {

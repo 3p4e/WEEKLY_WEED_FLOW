@@ -129,3 +129,33 @@ test('cultivation plan: rooms come from the premises layout; building without da
   // the calculated sections are there, empty rather than broken
   await expect(page.getByText(/No capacity exceeded|Enter the rules, rooms and strains/).first()).toBeVisible();
 });
+
+test('My Day: a department manager sees the week as steps and is led to the registers; linked sections refresh on opening', async ({ page }) => {
+  // Stage 3 of docs/IMPROVEMENT-PLAN-2026-12.md. A QC manager with one overdue task and no report yet.
+  const u = await api('POST', '/auth/users', { username: `journey_qc_${Date.now() % 100000}`, full_name: 'Journey QC', role: 'QC_MGR', department_id: depts.qc }, adminToken);
+  const first = await api('POST', '/auth/login', { email: u.json.user.username, password: u.json.otp });
+  await api('POST', '/auth/change-password', { new_password: PW }, first.json.access_token);
+  const tok = (await api('POST', '/auth/login', { email: u.json.user.username, password: PW })).json.access_token;
+  const late = await api('POST', '/tasks', { title: 'Journey overdue task', due_date: '2026-01-05', status: 'ongoing', department_id: depts.qc }, tok);
+  expect(late.status).toBe(201);
+  const week = await api('GET', '/me/week', null, tok);
+  expect(week.status).toBe(200);
+  expect(week.json.tasks.overdue).toBe(1);
+
+  await login(page, u.json.user.username, PW);
+  await page.locator('#nav .nav-item[data-nav="myday"]').click();
+  const panel = page.locator('#md-week');
+  await expect(panel).toBeVisible({ timeout: 10_000 });
+  // what needs the person is a tile above the panel; the report is four numbered steps
+  await expect(page.locator('#md-tiles [data-mw="mywork"]').first()).toContainText('1');
+  await expect(panel.locator('.gf-step')).toHaveCount(4);
+  // the first step leads to the registers, where the linked sections are named and refreshed without a click
+  const filled = page.waitForResponse(r => r.url().includes('/fill/system') && r.request().method() === 'POST');
+  await panel.locator('[data-mw-act="registers"]').click();
+  await expect(page.locator('#registers-view')).toBeVisible({ timeout: 10_000 });
+  expect((await filled).status()).toBe(200);
+  await expect(page.locator('#registers-view [data-reg-link="dev"]')).toBeVisible();
+  // the section bar jumps to a section
+  await page.locator('.gf-secbar [data-sec="dev"]').click();
+  await expect(page.locator('#reg-sec-dev')).toBeInViewport();
+});

@@ -157,6 +157,14 @@ window.GF = window.GF || {}; GF.WWF = GF.WWF || {};
         return AL(`${a} signed the ${p.department || ''} weekly report as ${stepEn[p.step] || p.step} (${p.week_start}) — it waits for your ${nextEn[p.next] || p.next}`,
                   `${a} го потпиша неделниот извештај на ${p.department || ''} како ${stepMk[p.step] || p.step} (${p.week_start}) — чека на ваш ${nextMk[p.next] || p.next}`);
       }
+      case 'report_late':
+        // the scheduler noticed: Friday 14:00 passed and the department has not submitted
+        return AL(`The ${p.department || ''} weekly report (week of ${p.week_start}) was due ${p.deadline} and is not submitted`,
+                  `Неделниот извештај на ${p.department || ''} (недела од ${p.week_start}) требаше да се поднесе до ${p.deadline} и не е поднесен`);
+      case 'report_reopened':
+        // the report is a draft again; the signatures it had no longer stand
+        return AL(`${a} reopened the ${p.department || ''} weekly report (${p.week_start}) — it is a draft again and must be signed again. Reason: ${p.reason || ''}`,
+                  `${a} го отвори повторно неделниот извештај на ${p.department || ''} (${p.week_start}) — повторно е нацрт и мора повторно да се потпише. Причина: ${p.reason || ''}`);
       case 'exec_decision': {
         const L = { approved: ['approved', 'одобри'], deferred: ['deferred', 'одложи'], rejected: ['rejected', 'одби'],
                     more_info: ['asked for more information on', 'побара повеќе податоци за'] }[p.decision] || [p.decision, p.decision];
@@ -270,6 +278,8 @@ window.GF = window.GF || {}; GF.WWF = GF.WWF || {};
     status_changed: { en: 'Status changes', mk: 'Промени на статус' },
     report_locked: { en: 'Reports locked', mk: 'Заклучени извештаи' },
     report_signed: { en: 'Reports to sign', mk: 'Извештаи за потпишување' },
+    report_reopened: { en: 'Reports reopened', mk: 'Повторно отворени извештаи' },
+    report_late: { en: 'Late reports', mk: 'Задоцнети извештаи' },
     exec_decision: { en: 'Decisions', mk: 'Одлуки' }, exec_directive: { en: 'Directives', mk: 'Насоки' },
     ack: { en: 'Acknowledged', mk: 'Потврдени' }, due_soon: { en: 'Due soon', mk: 'Наскоро рок' },
     overdue: { en: 'Overdue', mk: 'Задоцнети' },
@@ -329,7 +339,7 @@ window.GF = window.GF || {}; GF.WWF = GF.WWF || {};
   // The acknowledgement verb is `ack` (collab.py), not 'acknowledged' — the
   // green dot never lit for one (review 2026-09-27, INV-04).
   const dotKind = (e) => e.verb === 'report_locked' || e.verb === 'ack' ? 'ok'
-    : e.verb === 'report_signed' ? 'warn'
+    : ['report_signed', 'report_reopened', 'report_late'].includes(e.verb) ? 'warn'
     : e.verb === 'overdue' || e.verb === 'due_soon' ? 'warn'
     : e.verb === 'status_changed' ? ((e.params || {}).new === 'completed' ? 'ok' : 'warn') : '';
 

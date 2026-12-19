@@ -212,7 +212,7 @@
       || (s.spec_id || '').toLowerCase().includes(q)
       || (s.material_code || '').toLowerCase().includes(q)
       || (s.material_name_en || '').toLowerCase().includes(q));
-    if (!rows.length) return `<div class="ana-note">${GF.t('no_tasks')}</div>`;
+    if (!rows.length) return `<div class="ana-note">${GF.t('qc_none')}</div>`;
     return rows.map(s => `
       <div class="qms-row ${st.sel === s.id ? 'on' : ''}" onclick="GF.WWF.qcSpecPick('${s.id}')">
         <span class="mono qms-code">${GF.esc(s.spec_id)}</span>
@@ -251,14 +251,14 @@
           <input id="qcs-ver" type="number" min="1" value="1" style="width:64px" title="${AL('Version', 'Верзија')}">
           <select id="qcs-grade"><option value="">${AL('THC grade…', 'ТХЦ одд…')}</option>
             <option>GRADE_I</option><option>GRADE_II</option><option>GRADE_III</option><option>GRADE_IV</option><option>GRADE_V</option></select>
-          <button class="btn btn-sm btn-primary" onclick="GF.WWF.qcSpecCreate()">${GF.t('create_task') || 'Create'}</button>
+          <button class="btn btn-sm btn-primary" onclick="GF.WWF.qcSpecCreate()">${GF.t('qc_create')}</button>
         </div>
       </div>` : '';
     return head + zone + create + `
       <div class="panel ana-panel">
         <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
           <div class="ana-pt" style="margin:0">${AL('Specifications', 'Спецификации')}</div>
-          <input id="qcs-search" class="qms-search" placeholder="${GF.t('search')}" value="${GF.esc(st.q)}" oninput="GF.WWF.qcSpecFilter(this.value)">
+          <input id="qcs-search" class="qms-search" placeholder="${GF.t('qc_search')}" value="${GF.esc(st.q)}" oninput="GF.WWF.qcSpecFilter(this.value)">
           <select id="qcs-status" onchange="GF.WWF.qcSpecStatus(this.value)" value="${st.status}">
             <option value="">${AL('All statuses', 'Сите статуси')}</option>
             ${Object.keys(ST).map(s => `<option value="${s}" ${st.status === s ? 'selected' : ''}>${s}</option>`).join('')}

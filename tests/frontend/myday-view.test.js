@@ -98,3 +98,94 @@ test('an open (not-done) task scheduled for today still renders, unaffected by d
   assert.ok(html.includes('Swab room 3'), 'an open task for today must still appear in the Today list');
   h.close();
 });
+
+/* "This week" (GET /me/week, Stage 3 of docs/IMPROVEMENT-PLAN-2026-12.md): what
+   is mine across the week and where my department's report stands. */
+const WEEK = {
+  deadline: '2026-07-31', tasks: { overdue: 2, blocked: 0, due_today: 1 },
+  signatures: [{ document_id: 'd9', step: 'reviewed' }],
+  report: { status: 'locked', rows: 7, next: 'reviewed', mine: false, steps: [
+    { step: 'prepared', label: 'QC Manager', signed_by: 'Ana Q' },
+    { step: 'reviewed', label: 'QA', signed_by: null },
+    { step: 'approved', label: 'QP', signed_by: null }] },
+};
+
+test('This week: counts link to their screens, the report is steps, the next step names who is awaited', () => {
+  const h = loadMyday();
+  const { GF } = h;
+  GF.WWF._myday.week = WEEK;
+  const html = GF.views.myday();
+  assert.match(html, /id="md-week"/);
+  // what needs the person comes as tiles, each with its own action; a zero count is not shown
+  assert.match(html, /class="gf-tile gf-tile--bad" data-mw="mywork"[\s\S]*?<span class="n">2<\/span><span class="t">Tasks past their date/);
+  assert.match(html, /class="gf-tile gf-tile--warn" data-mw="signoffs"[\s\S]*?<span class="n">1<\/span><span class="t">Report awaiting your signature/);
+  assert.match(html, /<span class="n">1<\/span><span class="t">Due today/);
+  assert.doesNotMatch(html, /Blocked tasks/, 'blocked tasks are counted on the late tile only when there are late ones; here none are blocked');
+  assert.equal((html.match(/class="gf-step" data-done="1"/g) || []).length, 2, 'registers filled and prepared');
+  assert.equal((html.match(/class="gf-step" data-done="0"/g) || []).length, 2);
+  assert.match(html, /Ana Q/);
+  assert.match(html, /Waiting for: QA/);
+  assert.match(html, /report due 31\.07\. 14:00/);
+  h.close();
+});
+
+test('This week: my line to sign, nothing started, and nothing to show', () => {
+  const h = loadMyday();
+  const { GF } = h;
+  GF.WWF._myday.week = Object.assign({}, WEEK, { report: Object.assign({}, WEEK.report, { mine: true }) });
+  assert.match(GF.views.myday(), /data-mw-act="sign"/);
+  GF.WWF._myday.week = Object.assign({}, WEEK, { report: { status: 'none', rows: 0, steps: null, next: null, mine: false } });
+  const none = GF.views.myday();
+  assert.match(none, /data-mw-act="registers"/);
+  assert.match(none, /data-mw-act="report"/);
+  // an operator with nothing overdue: the panel stays out of the way
+  GF.WWF._myday.week = { deadline: '2026-07-31', tasks: { overdue: 0, blocked: 0, due_today: 0 }, signatures: [], report: null };
+  assert.doesNotMatch(GF.views.myday(), /id="md-week"/);
+  h.close();
+});
+
+test('This week for an executive: submitted and approved, who has not submitted, requests to decide', () => {
+  const h = loadMyday();
+  const { GF } = h;
+  GF.WWF._myday.week = { deadline: '2026-07-31', tasks: { overdue: 0, blocked: 0, due_today: 0 }, signatures: [],
+    report: null, executive: { departments: 9, submitted: 7, approved: 4, undecided: 3, not_submitted: [
+      { department_id: 'a', name: 'Warehouse and Logistics', name_mk: 'Магацин и логистика', status: 'draft' },
+      { department_id: 'b', name: 'Procurement', name_mk: 'Набавки', status: 'none' }] } };
+  // the panel is shared: the department home and the executive overview render the same thing
+  const html = GF.WWF.weekPanel();
+  assert.match(html, /id="mw-exec"/);
+  assert.match(html, /<b>7<\/b> \/ 9 departments have submitted · <b>4<\/b> approved/);
+  assert.match(html, /data-mw="decisions"[^>]*><b>3<\/b> requests waiting for a decision/);
+  assert.match(html, /Not submitted yet: Warehouse and Logistics, Procurement/);
+  assert.match(html, /data-mw-act="execreport"/);
+  // all in, nothing to decide: the line stays, the button and the list go
+  GF.WWF._myday.week.executive = { departments: 9, submitted: 9, approved: 9, undecided: 0, not_submitted: [] };
+  const done = GF.WWF.weekPanel();
+  assert.match(done, /<b>9<\/b> \/ 9/);
+  assert.doesNotMatch(done, /data-mw="decisions"|Not submitted yet/);
+  h.close();
+});
+
+test('This week: a late report is said in red, for the manager and for the executive', () => {
+  const h = loadMyday();
+  const { GF } = h;
+  const rep = Object.assign({}, WEEK.report, { status: 'draft', next: 'prepared', mine: true });
+  GF.WWF._myday.week = Object.assign({}, WEEK, { report: Object.assign({}, rep, { late: true }) });
+  assert.match(GF.WWF.weekPanel(), /id="mw-late"[^>]*>⚠ This week's report is late/);
+  GF.WWF._myday.week = Object.assign({}, WEEK, { report: Object.assign({}, rep, {
+    late: false, last_week: { period: '2026-W30', status: 'none', document_id: null } }) });
+  const last = GF.WWF.weekPanel();
+  assert.match(last, /Last week's report \(2026-W30\) was not submitted/);
+  assert.match(last, /data-mw-act="lastweek"/);
+  GF.WWF._myday.week = Object.assign({}, WEEK, { report: Object.assign({}, rep, { late: false, last_week: null }) });
+  assert.doesNotMatch(GF.WWF.weekPanel(), /id="mw-late"/);
+  // executive: after the deadline the late list replaces "not submitted yet" for the same week
+  const dep = [{ department_id: 'a', name: 'Procurement', name_mk: 'Набавки', status: 'none' }];
+  GF.WWF._myday.week = { deadline: '2026-07-31', tasks: { overdue: 0, blocked: 0, due_today: 0 }, signatures: [], report: null,
+    executive: { departments: 9, submitted: 8, approved: 2, undecided: 0, not_submitted: dep,
+                 late: dep, late_week: '2026-W31', late_is_this_week: true } };
+  const ex = GF.WWF.weekPanel();
+  assert.match(ex, /id="mw-exec-late"[^>]*>Late \(2026-W31\): Procurement/);
+  assert.doesNotMatch(ex, /Not submitted yet/);
+  h.close();
+});

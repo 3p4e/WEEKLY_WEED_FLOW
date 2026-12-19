@@ -128,7 +128,7 @@
   const waterList = () => {
     const st = GF.WWF._qcl, q = st.q.trim().toLowerCase();
     const rows = (st.water || []).filter(w => !q || (w.location || '').toLowerCase().includes(q) || (w.water_test_id || '').toLowerCase().includes(q));
-    if (!rows.length) return `<div class="ana-note">${GF.t('no_tasks')}</div>`;
+    if (!rows.length) return `<div class="ana-note">${GF.t('qc_none')}</div>`;
     return `<table class="qcp-table"><thead><tr><th>ID</th><th>${AL('Location', 'Локација')}</th><th>${AL('Grade', 'Класа')}</th><th>${AL('Date', 'Датум')}</th><th>${AL('Parameters', 'Параметри')}</th><th>${AL('Result', 'Резултат')}</th></tr></thead><tbody>${
       rows.map(w => {
         const P = w.parameters || {};
@@ -233,7 +233,7 @@
   const stabList = () => {
     const st = GF.WWF._qcl, q = st.q.trim().toLowerCase();
     const rows = (st.stab || []).filter(s => !q || (s.material_code || '').toLowerCase().includes(q) || (s.study_id || '').toLowerCase().includes(q));
-    if (!rows.length) return `<div class="ana-note">${GF.t('no_tasks')}</div>`;
+    if (!rows.length) return `<div class="ana-note">${GF.t('qc_none')}</div>`;
     return `<table class="qcp-table"><thead><tr><th>ID</th><th>${AL('Type', 'Тип')}</th><th>${AL('Material', 'Материјал')}</th><th>${AL('Batches', 'Серии')}</th><th>${AL('Status', 'Статус')}</th></tr></thead><tbody>${
       rows.map(s => `<tr><td class="mono">${GF.esc(s.study_id)}</td><td>${GF.esc(s.study_type)}</td><td>${GF.esc(s.material_code)}</td>
         <td>${GF.esc((s.batches || []).join(', '))}</td>
@@ -245,7 +245,7 @@
   const trnList = () => {
     const st = GF.WWF._qcl, q = st.q.trim().toLowerCase();
     const rows = (st.trn || []).filter(t => !q || (t.sample_id || '').toLowerCase().includes(q) || (t.transport_id || '').toLowerCase().includes(q));
-    if (!rows.length) return `<div class="ana-note">${GF.t('no_tasks')}</div>`;
+    if (!rows.length) return `<div class="ana-note">${GF.t('qc_none')}</div>`;
     const FORMS = ['sar', 'moia', 'tmcoc', 'coo', 'fin'];
     return rows.map(t => {
       const F = t.forms || {};
@@ -278,7 +278,7 @@
         <select id="qcl-stype">${STAB_TYPES.map(t => `<option value="${t}">${t}</option>`).join('')}</select>${fld('qcl-smat', AL('Material code', 'Код'))}
         ${fld('qcl-material_name_en', AL('Name (EN)', 'Име (EN)'))}${fld('qcl-material_name_mk', AL('Name (MK)', 'Име (MK)'))}
         ${fld('qcl-sbatches', AL('Batches (comma)', 'Серии (запирки)'))}${GF.dateField('qcl-sstarted', {})}
-        <button class="btn btn-sm btn-primary" onclick="GF.WWF.qclCreateStab()">${GF.t('create_task') || 'Create'}</button></div></div>` : '';
+        <button class="btn btn-sm btn-primary" onclick="GF.WWF.qclCreateStab()">${GF.t('qc_create')}</button></div></div>` : '';
       list = stabList();
       // Pull-schedule drawer scaffold — empty + hidden until a row is opened,
       // so the control-wiring scan sees only the already-resolvable close
@@ -287,7 +287,7 @@
     } else if (st.tab === 'trn') {
       create = canWrite() ? `<div class="panel ana-panel" style="margin-bottom:12px"><div class="ana-pt" style="margin-bottom:8px">${AL('New transport', 'Нов транспорт')}</div><div class="qcs-form">
         ${fld('qcl-tsample', AL('Sample id', 'Примерок'))}${fld('qcl-tbatch', AL('Batch', 'Серија'))}${fld('qcl-texternal', AL('External lab', 'Надв. лаб.'))}${fld('qcl-ttests', AL('Tests (comma)', 'Тестови (запирки)'))}
-        <button class="btn btn-sm btn-primary" onclick="GF.WWF.qclCreateTrn()">${GF.t('create_task') || 'Create'}</button></div></div>` : '';
+        <button class="btn btn-sm btn-primary" onclick="GF.WWF.qclCreateTrn()">${GF.t('qc_create')}</button></div></div>` : '';
       list = `<div class="qms-list">${trnList()}</div>`;
     } else {
       create = canWrite() ? `<div class="panel ana-panel" style="margin-bottom:12px"><div class="ana-pt" style="margin-bottom:8px">${AL('New water result', 'Нов резултат за вода')}</div><div class="qcs-form">
@@ -295,13 +295,13 @@
         ${GF.dateField('qcl-wdate', {})}${fld('qcl-params', AL('Parameters (JSON)', 'Параметри (JSON)'))}
         <select id="qcl-passed" title="${AL('Result', 'Резултат')}"><option value="pass">PASS</option><option value="fail">OOE</option></select>
         ${fld('qcl-ooe', AL('OOE reason (if failing)', 'Причина за OOE (ако не поминал)'))}
-        <button class="btn btn-sm btn-primary" onclick="GF.WWF.qclCreateWater()">${GF.t('create_task') || 'Create'}</button></div></div>` : '';
+        <button class="btn btn-sm btn-primary" onclick="GF.WWF.qclCreateWater()">${GF.t('qc_create')}</button></div></div>` : '';
       list = waterList();
     }
     return head + zone + tabs + create + `<div class="panel ana-panel">
       <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
         <div class="ana-pt" style="margin:0">${AL('Records', 'Записи')}</div>
-        <input id="qcl-search" class="qms-search" placeholder="${GF.t('search')}" value="${GF.esc(st.q)}" oninput="GF.WWF.qclFilter(this.value)"></div>
+        <input id="qcl-search" class="qms-search" placeholder="${GF.t('qc_search')}" value="${GF.esc(st.q)}" oninput="GF.WWF.qclFilter(this.value)"></div>
       ${list}</div>` + extra;
   };
 

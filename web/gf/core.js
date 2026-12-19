@@ -505,7 +505,9 @@ GF.setLang = (l) => { GF.state.lang = l; localStorage.setItem('gf_lang', l); GF.
 // one row here; the 3D leaf auto-derives its colour from the active tokens.
 // Core (non-Carbon) skins: their full derived-token sets live in app.css /
 // mass-weed.css, so they never carry the data-skin-carbon marker.
-GF.THEME_CORE = { 'mass-weed': 1, 'mass-weed-light': 1 };
+GF.THEME_CORE = { 'mass-weed': 1, 'mass-weed-light': 1,
+  'massweed-dark': 1, 'massweed-light': 1,
+  'almanac': 1, 'almanac-dark': 1, 'greenhouse': 1, 'greenhouse-dark': 1 };
 GF.THEMES = [
   // EXCLUSIVE MASS WEED (owner directive 2026-07-31): the app has ONE visual
   // identity — the Mass Weed HUD — as a dark and a daylight variant, re-huable
@@ -515,15 +517,57 @@ GF.THEMES = [
   // index.html boot script mirrors it before first paint).
   { id: 'mass-weed',       name: 'Mass Weed',             group: 'dark' },
   { id: 'mass-weed-light', name: 'Mass Weed · Cool Mist', group: 'light' },
+  // DESIGN SYSTEMS (owner decision 2026-12-19, docs/DESIGN-SYSTEMS-2026-12.md; gf/system.css).
+  { id: 'almanac',         name: 'Almanac',            group: 'light' },
+  { id: 'almanac-dark',    name: 'Almanac · dark',     group: 'dark' },
+  { id: 'greenhouse',      name: 'Greenhouse',         group: 'light' },
+  { id: 'greenhouse-dark', name: 'Greenhouse · dark',  group: 'dark' },
+  { id: 'massweed-dark',   name: 'Mass Weed',          group: 'dark' },
+  { id: 'massweed-light',  name: 'Mass Weed · light',  group: 'light' },
 ];
+// The three systems: each is a light and a dark theme plus three accents. Mass Weed's
+// accents are its own hue schemes (data-skin); the others use data-accent (gf/system.css).
+GF.DESIGN_SYSTEMS = [
+  { id: 'almanac', light: 'almanac', dark: 'almanac-dark', en: 'Almanac', mk: 'Алманах',
+    sub_en: 'Warm editorial — paper tones, serif titles. Calm for reading and signing.',
+    sub_mk: 'Топол уреднички — тонови на хартија, серифни наслови. Мирен за читање и потпишување.',
+    accents: [{ en: 'Evergreen', mk: 'Зимзелена', hex: '#0B5D50' }, { en: 'Harbor', mk: 'Пристаниште', hex: '#1D4E89' }, { en: 'Clay', mk: 'Глина', hex: '#9A4A1F' }] },
+  { id: 'mass-weed', light: 'massweed-light', dark: 'massweed-dark', en: 'Mass Weed', mk: 'Mass Weed',
+    sub_en: 'Ship console — cut-corner plates, glass panels that tilt in 3D, status lights. For control rooms and wall screens.',
+    sub_mk: 'Команден HUD — темно сина, цијан рабови, збиени големи букви. За контролни соби и ѕидни екрани.',
+    accents: [{ en: 'Normandy', mk: 'Нормандија', hex: '#5EC8F0' }, { en: 'Citadel', mk: 'Цитадела', hex: '#F2B33D' }, { en: 'Thessia', mk: 'Тесија', hex: '#B79BFF' }] },
+  { id: 'greenhouse', light: 'greenhouse', dark: 'greenhouse-dark', en: 'Greenhouse', mk: 'Стаклена градина',
+    sub_en: 'Tactile floor — large rounded targets, strong contrast. For tablets in the grow rooms.',
+    sub_mk: 'Допир во погон — големи заоблени копчиња, силен контраст. За таблети во одгледувалните.',
+    accents: [{ en: 'Leaf', mk: 'Лист', hex: '#256B29' }, { en: 'Sky', mk: 'Небо', hex: '#1F5FA8' }, { en: 'Sun', mk: 'Сонце', hex: '#8A5200' }] },
+];
+GF.systemOf = (themeId) => GF.DESIGN_SYSTEMS.find(d => d.light === themeId || d.dark === themeId) || GF.DESIGN_SYSTEMS[0];
+GF.isDarkTheme = (themeId) => (GF.themeById(themeId) || {}).group === 'dark';
+GF.curAccent = () => {
+  const sys = GF.systemOf(GF.curTheme());
+  const a = document.documentElement.dataset.accent;
+  return a === '2' ? 1 : a === '3' ? 2 : 0;
+};
+GF.setAccent = (i) => {
+  const sys = GF.systemOf(GF.curTheme());
+  const root = document.documentElement;
+  if (i === 1 || i === 2) root.dataset.accent = String(i + 1); else delete root.dataset.accent;
+  try { localStorage.setItem('gf_accent', String(i + 1)); } catch (e) {}
+  GF.syncThemeBtn();
+};
+// Picker actions: a system keeps the current brightness; a mode keeps the current system.
+GF.pickSystem = (id) => { const d = GF.DESIGN_SYSTEMS.find(x => x.id === id); if (d) GF.setTheme(GF.isDarkTheme(GF.curTheme()) ? d.dark : d.light); GF.openThemePicker(); };
+GF.pickMode = (dark) => { const d = GF.systemOf(GF.curTheme()); GF.setTheme(dark ? d.dark : d.light); GF.openThemePicker(); };
+GF.pickAccent = (i) => { GF.setAccent(i); GF.openThemePicker(); };
 // Retired-theme healing: light-family ids keep their brightness on Cool Mist;
 // every other retired/unknown id lands on the dark HUD.
 GF.LEGACY_LIGHT = ['light', 'amber-glow-light', 'aurora-light', 'azure-silence-light',
   'blush-slate-light', 'console-horizon-light', 'jade-matrix-light', 'jade-mint-light',
   'kawaii', 'miami-neon-light', 'playlist-mint-light', 'retro-98', 'steel-mist-light',
   'winter-blush-light'];
-GF.healTheme = (id) => (GF.themeById(id) ? id
-  : GF.LEGACY_LIGHT.indexOf(id) >= 0 ? 'mass-weed-light' : 'mass-weed');
+GF.healTheme = (id) => (id === 'mass-weed' ? 'massweed-dark' : id === 'mass-weed-light' ? 'massweed-light'
+  : GF.themeById(id) ? id
+  : GF.LEGACY_LIGHT.indexOf(id) >= 0 ? 'massweed-light' : 'massweed-dark');
 GF.themeById = (id) => GF.THEMES.find(t => t.id === id);
 GF.curTheme = () => GF.healTheme(document.documentElement.dataset.theme);
 GF.syncThemeBtn = () => {
@@ -537,17 +581,39 @@ GF.syncThemeBtn = () => {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#060F0B';
 };
+// Department colours per design system (2026-12-19, docs/DESIGN-SYSTEMS-2026-12.md).
+// Thirty-odd views read GF.DEPTS[i].color directly; the fixed neon set was drawn
+// for the old dark HUD and is faint on paper. On every theme change each
+// department takes its system's colour; the original stays in .color0.
+GF.DEPT_PALETTES = {
+  'almanac':         ['#1B6B4A','#4E7A2A','#9A6A12','#1F6F78','#2D5F8A','#5B4A9E','#A3431F','#28608F','#9C2F55','#4C5866','#6B5E3E'],
+  'almanac-dark':    ['#7FD6A8','#B5D98A','#E6B167','#7CCFD6','#93BCF2','#B3A6EE','#F2A07F','#8EC2E8','#F29AB8','#A9B4BF','#CDBF97'],
+  'massweed-dark':   ['#4FE0A0','#8BE36A','#F2B33D','#2FD9D9','#5EC8F0','#B79BFF','#FF8A5B','#4FA8FF','#FF6FA8','#8FA8BE','#C6B58A'],
+  'massweed-light':  ['#0F7A50','#3F7A12','#8A5600','#0A6F78','#0A6F9C','#5A3FB8','#B4461A','#1F5FA8','#B0275E','#45607A','#6B5A30'],
+  'greenhouse':      ['#2E8B3A','#5A8E1F','#A86A00','#00796B','#1F6FB0','#7A4FD0','#C0501A','#0E7398','#B8336B','#5F6F5A','#7A6A4F'],
+  'greenhouse-dark': ['#8EE08E','#C2EE98','#F2B95C','#6FE0CF','#8EC2FF','#C8A8FF','#FF9E6B','#7FD0F0','#FF8EB8','#B4C2AC','#D6C49A'],
+};
+GF.applyDeptPalette = (themeId) => {
+  const pal = GF.DEPT_PALETTES[themeId];
+  (GF.DEPTS || []).forEach((d, i) => {
+    if (!d.color0) d.color0 = d.color;
+    d.color = pal ? pal[i % pal.length] : d.color0;
+  });
+};
 GF.setTheme = (name, opts) => {
   name = GF.healTheme(name);   // exclusive Mass Weed: retired/unknown ids heal to the identity
   const root = document.documentElement;
   root.dataset.theme = name;
+  GF.applyDeptPalette(name);
   // Both surviving themes are core (define their own derived tokens); the
   // carbon marker is never set now that the carbon skins are retired.
   root.removeAttribute('data-skin-carbon');
   // noPersist: apply the skin to the DOM WITHOUT recording it as the user's
   // saved preference — the splash/login screen showcases a random skin each
   // load but must never overwrite the real skin the user picked in the app.
-  if (!(opts && opts.noPersist)) { try { localStorage.setItem('gf_theme', name); } catch (e) {} }
+  // A persisted choice also marks the one-time move to the design systems done (gf_sys,
+  // index.html), or a look chosen in a fresh browser would be moved to Almanac on the next load.
+  if (!(opts && opts.noPersist)) { try { localStorage.setItem('gf_theme', name); localStorage.setItem('gf_sys', '1'); } catch (e) {} }
   GF.syncThemeBtn();
   // Re-tint the 3D leaf logos to the new skin's tokens, in place.
   if (GF.leafFX && GF.leafFX.retintAll) GF.leafFX.retintAll(name);
@@ -573,34 +639,37 @@ GF._themeSwatches = () => {
 };
 // Grouped theme PICKER (33 skins don't cycle). One swatch chip per theme.
 GF.openThemePicker = () => {
+  // Design systems (docs/DESIGN-SYSTEMS-2026-12.md): pick a system, light or dark, and an accent.
   let el = GF.$('gf-theme-modal');
   if (!el) { el = document.createElement('div'); el.id = 'gf-theme-modal'; el.className = 'overlay'; document.body.appendChild(el); }
-  const sw = GF._themeSwatches();
-  const cur = GF.curTheme();
-  const chip = (t) => `
-    <button class="theme-chip ${t.id === cur ? 'on' : ''}" onclick="GF.pickTheme('${t.id}')" title="${GF.esc(t.name)}">
-      <span class="theme-sw" style="background:${sw[t.id].bg}"><span style="background:${sw[t.id].primary}"></span></span>
-      <span class="theme-nm">${GF.esc(t.name)}</span>
-      ${t.id === cur ? GF.icon('check', 'icon theme-ck') : ''}
+  const mk = GF.state.lang === 'mk', L = (en, m) => (mk ? m : en);
+  const cur = GF.curTheme(), sys = GF.systemOf(cur), dark = GF.isDarkTheme(cur), acc = GF.curAccent();
+  const card = (d) => `
+    <button class="theme-sys ${d.id === sys.id ? 'on' : ''}" data-sys="${d.id}" aria-pressed="${d.id === sys.id}" onclick="GF.pickSystem('${d.id}')"
+      style="display:flex;flex-direction:column;gap:4px;text-align:left;padding:12px 14px;border-radius:12px;cursor:pointer;font:inherit;color:var(--ink);
+        background:var(--surface);border:${d.id === sys.id ? '2px solid var(--primary)' : '1px solid var(--line)'}">
+      <span style="display:flex;align-items:center;gap:8px;font-weight:600">${GF.esc(L(d.en, d.mk))}
+        <span style="display:flex;gap:3px">${d.accents.map(a => `<span style="width:10px;height:10px;border-radius:5px;background:${a.hex}"></span>`).join('')}</span>
+        ${d.id === sys.id ? GF.icon('check', 'icon theme-ck') : ''}</span>
+      <span style="font-size:12.5px;color:var(--ink-3)">${GF.esc(L(d.sub_en, d.sub_mk))}</span>
     </button>`;
-  const grid = (group) => `<div class="theme-grid">${GF.THEMES.filter(t => t.group === group).map(chip).join('')}</div>`;
-  // Hue dots — shown only while a mass-weed theme is active, because the hue
-  // axis re-tints nothing else and a control that visibly does nothing teaches
-  // the user the whole panel might be decorative.
-  const curSkin = GF.curMWSkin();
-  const hueRow = String(cur).startsWith('mass-weed') ? `
-        <div class="theme-group-lbl" style="margin-top:14px">${GF.state.lang === 'mk' ? 'Нијанса (Mass Weed)' : 'Hue (Mass Weed)'}</div>
-        <div class="mw-skins" role="radiogroup" style="padding:6px 2px">${GF.MW_SKINS.map(k => `
-          <button class="mw-skins__dot ${k.id === curSkin ? 'is-active' : ''}" role="radio" aria-checked="${k.id === curSkin}"
-            style="--sw:${k.hex}" title="${GF.esc(GF.state.lang === 'mk' ? k.mk : k.en)}"
-            onclick="GF.pickMWSkin('${k.id}')"></button>`).join('')}</div>` : '';
+  const seg = (on, label, js, attr) => `<button class="btn btn-sm${on ? ' btn-primary' : ''}" ${attr} aria-pressed="${on}" onclick="${js}">${label}</button>`;
   el.innerHTML = `
     <div class="modal" style="max-width:560px">
-      <div class="modal-head"><h3>${GF.state.lang === 'mk' ? 'Тема / изглед' : 'Theme / skin'}</h3>
-        <button class="btn-ghost" onclick="GF.closeModal('gf-theme-modal')"><svg class="icon" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
-      <div class="modal-body">
-        <div class="theme-group-lbl">${GF.state.lang === 'mk' ? 'Темни' : 'Dark'}</div>${grid('dark')}
-        <div class="theme-group-lbl" style="margin-top:14px">${GF.state.lang === 'mk' ? 'Светли' : 'Light'}</div>${grid('light')}${hueRow}
+      <div class="modal-head"><h3>${L('Look', 'Изглед')}</h3>
+        <button class="btn-ghost" aria-label="${L('Close', 'Затвори')}" onclick="GF.closeModal('gf-theme-modal')"><svg class="icon" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;flex-direction:column;gap:8px">${GF.DESIGN_SYSTEMS.map(card).join('')}</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span style="min-width:72px;font-size:13px;color:var(--ink-3)">${L('Mode', 'Режим')}</span>
+          ${seg(!dark, L('Light', 'Светол'), 'GF.pickMode(false)', 'data-mode="light"')}${seg(dark, L('Dark', 'Темен'), 'GF.pickMode(true)', 'data-mode="dark"')}
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span style="min-width:72px;font-size:13px;color:var(--ink-3)">${L('Accent', 'Акцент')}</span>
+          ${sys.accents.map((a, i) => `<button class="btn btn-sm" data-accent-pick="${i + 1}" aria-pressed="${i === acc}" onclick="GF.pickAccent(${i})"
+              style="${i === acc ? 'border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)' : ''}">
+              <span style="width:12px;height:12px;border-radius:6px;background:${a.hex}"></span>${GF.esc(L(a.en, a.mk))}</button>`).join('')}
+        </div>
       </div>
     </div>`;
   GF.openModal('gf-theme-modal');
@@ -709,3 +778,6 @@ GF.toast = (msg, type = 'info') => {
   c.appendChild(el);
   setTimeout(() => { el.style.transition = 'opacity .3s,transform .3s'; el.style.opacity = '0'; el.style.transform = 'translateX(30px)'; setTimeout(() => el.remove(), 300); }, 3000);
 };
+
+// The boot script sets <html data-theme> before this file runs; give the departments that system's colours.
+GF.applyDeptPalette(GF.healTheme(document.documentElement.dataset.theme));

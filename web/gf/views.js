@@ -533,7 +533,10 @@ GF.views = {
       ? `<div class="exec-strips">${opsStrip}${strategyStrip}</div>` : '';
 
     const briefBtn = `<button class="btn btn-sm" onclick="GF.execBrief()">${GF.icon('sparkle', 'icon')}${AL('AI brief', 'АИ резиме')}</button>`;
+    // "This week" (myday-view.js): submitted and approved reports, who has not submitted,
+    // requests waiting for a decision, and the reports waiting for this person's signature
     return GF.viewHead('exec_overview', 'exec_sub', briefBtn)
+      + (GF.WWF && GF.WWF.weekPanel ? GF.WWF.weekPanel() : '')
       + kpis
       + `<div id="exec-brief" class="exec-brief" style="display:none"></div>`
       + strips

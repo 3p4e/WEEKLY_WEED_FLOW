@@ -612,7 +612,7 @@
     const rows = (st.coas || []).filter(c => !q
       || (c.coa_number || '').toLowerCase().includes(q)
       || (c.batch_id || '').toLowerCase().includes(q));
-    if (!rows.length) return `<div class="ana-note">${GF.t('no_tasks')}</div>`;
+    if (!rows.length) return `<div class="ana-note">${GF.t('qc_none')}</div>`;
     return rows.map(c => `
       <div class="qms-row ${st.sel === c.id ? 'on' : ''}" onclick="GF.WWF.qcCoaPick('${c.id}')">
         <span class="mono qms-code">${GF.esc(c.coa_number)}</span>
@@ -1032,14 +1032,14 @@
           <select id="qco-sample"><option value="">${AL('Link sample (optional)', 'Поврзи примерок (опц.)')}</option>${sampleOpts}</select>
           <select id="qco-labid"><option value="">${AL('Accredited lab (optional)', 'Акред. лабораторија (опц.)')}</option>${labOpts}</select>
           <input id="qco-lab" placeholder="${AL('Source lab text (optional)', 'Лабораторија текст (опц.)')}">
-          <button class="btn btn-sm btn-primary" onclick="GF.WWF.qcCoaCreate()">${GF.t('create_task') || 'Create'}</button>
+          <button class="btn btn-sm btn-primary" onclick="GF.WWF.qcCoaCreate()">${GF.t('qc_create')}</button>
         </div>
       </div>` : '';
     return head + zone + create + `
       <div class="panel ana-panel">
         <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
           <div class="ana-pt" style="margin:0">${AL('Certificates', 'Сертификати')}</div>
-          <input id="qco-search" class="qms-search" placeholder="${GF.t('search')}" value="${GF.esc(st.q)}" oninput="GF.WWF.qcCoaFilter(this.value)">
+          <input id="qco-search" class="qms-search" placeholder="${GF.t('qc_search')}" value="${GF.esc(st.q)}" oninput="GF.WWF.qcCoaFilter(this.value)">
           <select id="qco-status" onchange="GF.WWF.qcCoaStatus(this.value)">
             <option value="">${AL('All statuses', 'Сите статуси')}</option>
             ${Object.keys(ST).map(s => `<option value="${s}" ${st.status === s ? 'selected' : ''}>${s}</option>`).join('')}

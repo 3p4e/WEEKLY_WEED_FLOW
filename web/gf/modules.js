@@ -33,11 +33,11 @@ GF.MODULES = [
     // open are not there, so an operator sees one short group.
     groups: [
       { id: 'work', label: () => _AL('Work', 'Работа'),
-        keys: ['search', 'depthome', 'myday', 'mywork', 'board', 'timeline', 'calendar'] },
+        keys: ['search', 'depthome', 'board', 'timeline', 'calendar'] },   // My Day and My work are in the primary rail
       { id: 'approve', label: () => _AL('Team & approvals', 'Тим и одобрувања'),
-        keys: ['approvals', 'signoffs', 'coord', 'team'] },
+        keys: ['approvals', 'coord', 'team'] },
       { id: 'records', label: () => _AL('Reports & records', 'Извештаи и записи'),
-        keys: ['report', 'registers', 'dash'] },
+        keys: ['report', 'dash'] },
       { id: 'capture', label: () => _AL('Add data', 'Додавање податоци'),
         keys: ['intake', 'import'] },
     ],
@@ -126,7 +126,10 @@ GF.MODULES = [
 ];
 
 // The group every module ends with: the person's own utilities.
-GF.NAV_SYSTEM = { id: 'system', label: () => _AL('System', 'Систем'), keys: ['inbox'] };
+GF.NAV_SYSTEM = { id: 'system', label: () => _AL('System', 'Систем'), keys: [] };
+// The five places every person needs, shown first in every module (owner, 2026-12-19).
+GF.NAV_PRIMARY = { id: 'primary', label: () => _AL('Your week', 'Твојата недела'),
+  keys: ['myday', 'mywork', 'registers', 'signoffs', 'inbox'] };
 
 // key → owning module id lookup, built once at load.
 GF.MODULE_OF_KEY = (() => {
@@ -151,14 +154,18 @@ GF.layoutNav = () => {
   const have = {};
   nav.querySelectorAll('.nav-item[data-nav]').forEach(el => { have[el.dataset.nav] = el; });
   const placed = new Set(), frag = document.createDocumentFragment();
-  const emit = (label, keys) => {
+  const emit = (label, keys, gid) => {
     const els = keys.map(k => have[k]).filter(el => el && !placed.has(el));
     if (!els.length) return;
     const g = document.createElement('div');
-    g.className = 'nav-group'; g.textContent = label;
+    g.className = 'nav-group'; g.textContent = label; if (gid) g.dataset.group = gid;
     frag.appendChild(g);
     els.forEach(el => { placed.add(el); frag.appendChild(el); });
   };
+  emit(GF.NAV_PRIMARY.label(), GF.NAV_PRIMARY.keys, 'primary');
+  // a rule closes the primary block; the module's own areas follow under its name
+  const mname = document.createElement('div'); mname.className = 'nav-module'; mname.textContent = mod.label ? mod.label() : '';
+  if (frag.childNodes.length) frag.appendChild(mname);
   mod.groups.forEach(g => emit(g.label(), g.keys));
   emit(GF.NAV_SYSTEM.label(), GF.NAV_SYSTEM.keys);
   emit(_AL('More', 'Останато'), Object.keys(have));
@@ -207,6 +214,7 @@ GF.keyVisibleNow = (key) => {
   // silently appear in every module by default.
   if (!modId) return false;
   if (!GF.moduleAccessibleFor(modId, role)) return false;
+  if (GF.NAV_PRIMARY.keys.indexOf(key) >= 0) return true;   // the primary rail shows in every module
   const active = GF.state && GF.state.module || 'tasks';
   return active === modId;
 };

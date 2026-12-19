@@ -136,19 +136,21 @@ test('an unknown skin id snaps to the default instead of styling nothing', () =>
   h.close();
 });
 
-test('the theme picker always offers the hue row — Mass Weed is the only identity', () => {
+test('the look picker: Mass Weed is one of three systems, and its three accents are its hues', () => {
+  // Design systems (owner decision 2026-12-19, docs/DESIGN-SYSTEMS-2026-12.md): the picker offers
+  // Almanac, Mass Weed and Greenhouse, light or dark, and three accents. For Mass Weed the
+  // accents are its own hue schemes Alliance, Spectre and Citadel.
   const h = loadGF({ files: ['data.js', 'core.js'] });
   const doc = h.window.document;
   doc.documentElement.dataset.theme = 'mass-weed';
   h.GF.openThemePicker();
-  assert.equal(doc.querySelectorAll('.mw-skins__dot').length, h.GF.MW_SKINS.length,
-    'one dot per hue while the mass-weed theme is active');
-  // Exclusive Mass Weed: a stale retired id on <html> heals to the identity,
-  // so the picker STILL offers the hue row — there is no non-mass-weed state.
+  assert.deepEqual([...doc.querySelectorAll('[data-sys]')].map(b => b.dataset.sys), ['almanac', 'mass-weed', 'greenhouse']);
+  assert.equal(doc.querySelector('[data-sys="mass-weed"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(doc.querySelectorAll('[data-accent-pick]').length, 3);
+  h.GF.pickAccent(1);
+  assert.equal(doc.documentElement.dataset.accent, '2', 'the fresh Mass Weed uses accents like the other systems');
   doc.documentElement.dataset.theme = 'nord';
-  h.GF.openThemePicker();
-  assert.equal(doc.querySelectorAll('.mw-skins__dot').length, h.GF.MW_SKINS.length,
-    'a retired theme id heals to mass-weed (GF.curTheme → healTheme), so the hue row must still render');
+  assert.equal(h.GF.curTheme(), 'massweed-dark');
   h.close();
 });
 
@@ -157,19 +159,20 @@ test('every retired theme heals to the Mass Weed identity of the same brightness
   const G = h.GF;
   // Dark-family retirees (old default, suma, carbon dark) → the dark HUD.
   for (const id of ['dark', 'suma', 'nord', 'forest', 'digital-rain', 'geth-does-not-exist']) {
-    assert.equal(G.healTheme(id), 'mass-weed', `${id} must heal to mass-weed`);
+    assert.equal(G.healTheme(id), 'massweed-dark', `${id} must heal to massweed-dark`);
   }
   // Light-family retirees keep their brightness on Cool Mist.
   for (const id of ['light', 'kawaii', 'retro-98', 'winter-blush-light']) {
-    assert.equal(G.healTheme(id), 'mass-weed-light', `${id} must heal to mass-weed-light`);
+    assert.equal(G.healTheme(id), 'massweed-light', `${id} must heal to massweed-light`);
   }
   // The two survivors pass through untouched.
-  assert.equal(G.healTheme('mass-weed'), 'mass-weed');
-  assert.equal(G.healTheme('mass-weed-light'), 'mass-weed-light');
+  // the old HUD ids move to the fresh Mass Weed (owner, 2026-12-19)
+  assert.equal(G.healTheme('mass-weed'), 'massweed-dark');
+  assert.equal(G.healTheme('mass-weed-light'), 'massweed-light');
   // setTheme() with a retired id lands on the healed identity AND persists it.
   G.setTheme('dark', { silent: true });
-  assert.equal(h.window.document.documentElement.dataset.theme, 'mass-weed');
-  assert.equal(h.window.localStorage.getItem('gf_theme'), 'mass-weed');
+  assert.equal(h.window.document.documentElement.dataset.theme, 'massweed-dark');
+  assert.equal(h.window.localStorage.getItem('gf_theme'), 'massweed-dark');
   // The boot script mirrors the same rule before first paint.
   const INDEX_NOW = require('node:fs').readFileSync(
     require('node:path').resolve(__dirname, '..', '..', 'web', 'index.html'), 'utf8');
