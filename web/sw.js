@@ -9,13 +9,13 @@
    tests/frontend/fixtures/shell-hash.json and fails when the shell changed
    under an unchanged VERSION (regenerate the fixture with
    `node tests/frontend/helpers/shell-hash.js --write`). */
-const VERSION = 'wwf-shell-v3.125.0';
+const VERSION = 'wwf-shell-v3.129.0';
 
 const SHELL = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
-  '/gf/app.css', '/gf/skins.css', '/gf/brand.css', '/gf/mobile.css', '/gf/views.css', '/gf/leaf-fx.css', '/gf/entry.css', '/gf/mass-weed.css',
+  '/gf/app.css', '/gf/brand.css', '/gf/mobile.css', '/gf/views.css', '/gf/leaf-fx.css', '/gf/entry.css', '/gf/mass-weed.css', '/gf/ds.css',
   '/gf/boot-guard.js', '/gf/data.js', '/gf/core.js', '/gf/render.js', '/gf/voice.js',
   '/gf/export.js', '/gf/views.js', '/gf/cmdk.js', '/gf/calendar-view.js', '/gf/workload-view.js', '/gf/leaf-fx.js', '/gf/assistant.js', '/gf/blaze.js', '/gf/main.js',
   '/gf/api.js', '/gf/demo.js', '/gf/integrate.js', '/gf/audit-view.js', '/gf/collab.js', '/gf/task-extras.js', '/gf/worklog.js', '/gf/task-detail-view.js',

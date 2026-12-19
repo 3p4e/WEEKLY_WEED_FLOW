@@ -168,7 +168,7 @@ GF.WWF.regAcceptPlan = async () => {
   } catch (e) { GF.toast(e.message, 'error'); }
 };
 
-const inSt = 'font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--ink);width:100%;box-sizing:border-box;min-width:90px';
+const inSt = 'font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--field-line, var(--line));border-radius:6px;background:var(--field-bg, var(--surface-2));color:var(--ink);width:100%;box-sizing:border-box;min-width:90px';
 
 function cell(sec, row, f, ro) {
   const v = (row && row.data && row.data[f.k] != null) ? String(row.data[f.k]) : '';

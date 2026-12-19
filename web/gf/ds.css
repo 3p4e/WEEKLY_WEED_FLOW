@@ -1,0 +1,307 @@
+/* ds.css — the design systems of GrowFlow (docs/DESIGN-SYSTEMS-2026-12.md).
+
+   Three systems, each in a light and a dark mode, selected by <html data-theme>:
+
+     ds-ledger / ds-ledger-dark          Ledger      calm, neutral, records first (the default)
+     ds-greenhouse / ds-greenhouse-dark  Greenhouse  warm, rounded, larger type — floor and tablet
+     ds-console / ds-console-light       Console     dense, squared, tabular — desks and wall screens
+
+   How it is built, so a fourth system is one block:
+     1. each theme sets PRIMITIVES only (--k-*): colour, type, shape, density;
+     2. one shared block maps the tokens the application already uses
+        (--ink, --surface, --primary, --mw-* …) onto the primitives;
+     3. one shared set of rules restyles the shell and the common parts.
+   Nothing here is scoped to a single system, so the three cannot drift apart
+   in structure — they differ only in their primitives.
+
+   Colour carries meaning only: ok (done), warn (missing), bad (late, failed).
+   Text is sentence case; the smallest size is 12px; controls are at least
+   40px tall (44px in Greenhouse). Loaded last, after mass-weed.css, whose HUD
+   chrome is scoped to data-theme^="mass-weed" and does not apply here. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rubik:wght@500;600&family=Nunito+Sans:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+/* ═══ 1 · PRIMITIVES ═══════════════════════════════════════════════════ */
+
+:root[data-theme="ds-ledger"] {
+  color-scheme: light;
+  --k-bg:#F5F6F7; --k-surface:#FFFFFF; --k-surface-2:#F0F2F4; --k-surface-3:#E4E8EC;
+  --k-ink:#16212B; --k-ink-2:#3B4955; --k-ink-3:#5A6772; --k-ink-4:#8A959F;
+  --k-line:#DDE2E6; --k-line-2:#E9ECEF; --k-border:#C3CBD2;
+  --k-action:#0B5D50; --k-action-hover:#084439; --k-action-rgb:11,93,80; --k-on-action:#FFFFFF;
+  --k-action-soft:#E4F1EE; --k-action-fg:#084439;
+  --k-ok:#17694F; --k-ok-soft:#E4F1EE; --k-ok-fg:#0E4F3B;
+  --k-warn:#8A5300; --k-warn-soft:#FBF0DC; --k-warn-fg:#6E4200;
+  --k-bad:#A12D22; --k-bad-soft:#FBE9E7; --k-bad-fg:#8E241A;
+  --k-info:#1F5F99; --k-info-soft:#E6EFF8; --k-violet:#5B4A9E; --k-violet-soft:#ECE9F7;
+  --k-rail:#FFFFFF; --k-overlay:rgba(22,33,43,.45);
+  --k-font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; --k-font-head:'Inter',system-ui,sans-serif;
+  --k-font-num:'Inter',system-ui,sans-serif; --k-mono:ui-monospace,'SF Mono','Cascadia Mono',monospace;
+  --k-size:14px; --k-size-sm:13px; --k-head-weight:600; --k-head-track:-.01em;
+  --k-radius:8px; --k-radius-sm:6px; --k-radius-lg:10px; --k-pill:12px;
+  --k-control:40px; --k-pad:16px; --k-row:12px;
+  --k-shadow-1:none; --k-shadow-2:0 4px 16px rgba(22,33,43,.10); --k-shadow-3:0 16px 40px rgba(22,33,43,.18);
+}
+:root[data-theme="ds-ledger-dark"] {
+  color-scheme: dark;
+  --k-bg:#12181E; --k-surface:#1A2229; --k-surface-2:#222C35; --k-surface-3:#2C3843;
+  --k-ink:#EEF2F5; --k-ink-2:#C5CED6; --k-ink-3:#9FACB7; --k-ink-4:#72808C;
+  --k-line:#2E3A45; --k-line-2:#26313A; --k-border:#3D4B58;
+  --k-action:#4FC3AE; --k-action-hover:#6AD3C0; --k-action-rgb:79,195,174; --k-on-action:#062A24;
+  --k-action-soft:#17332F; --k-action-fg:#8BE0D0;
+  --k-ok:#57C79F; --k-ok-soft:#16322A; --k-ok-fg:#8BDFC0;
+  --k-warn:#E3A84B; --k-warn-soft:#3A2D14; --k-warn-fg:#F0C47E;
+  --k-bad:#F0877B; --k-bad-soft:#3F1F1B; --k-bad-fg:#F6ABA2;
+  --k-info:#7FB6EA; --k-info-soft:#1A2D40; --k-violet:#A99BE6; --k-violet-soft:#2A2545;
+  --k-rail:#161D23; --k-overlay:rgba(0,0,0,.6);
+  --k-font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; --k-font-head:'Inter',system-ui,sans-serif;
+  --k-font-num:'Inter',system-ui,sans-serif; --k-mono:ui-monospace,'SF Mono','Cascadia Mono',monospace;
+  --k-size:14px; --k-size-sm:13px; --k-head-weight:600; --k-head-track:-.01em;
+  --k-radius:8px; --k-radius-sm:6px; --k-radius-lg:10px; --k-pill:12px;
+  --k-control:40px; --k-pad:16px; --k-row:12px;
+  --k-shadow-1:none; --k-shadow-2:0 4px 16px rgba(0,0,0,.4); --k-shadow-3:0 16px 40px rgba(0,0,0,.55);
+}
+
+:root[data-theme="ds-greenhouse"] {
+  color-scheme: light;
+  --k-bg:#F3F1EA; --k-surface:#FFFDF8; --k-surface-2:#ECE8DD; --k-surface-3:#DFD9CA;
+  --k-ink:#22301F; --k-ink-2:#40503C; --k-ink-3:#5C6A57; --k-ink-4:#8B9686;
+  --k-line:#DCD6C6; --k-line-2:#E8E3D6; --k-border:#BFB8A4;
+  --k-action:#2F6B2A; --k-action-hover:#21521D; --k-action-rgb:47,107,42; --k-on-action:#FFFFFF;
+  --k-action-soft:#E3EEDD; --k-action-fg:#21521D;
+  --k-ok:#2F6B2A; --k-ok-soft:#E3EEDD; --k-ok-fg:#21521D;
+  --k-warn:#8C4F00; --k-warn-soft:#FBEBD0; --k-warn-fg:#703F00;
+  --k-bad:#A6321F; --k-bad-soft:#F9E3DC; --k-bad-fg:#8A2717;
+  --k-info:#2A5F86; --k-info-soft:#E1ECF3; --k-violet:#6A4C8C; --k-violet-soft:#EEE7F4;
+  --k-rail:#E9E5D9; --k-overlay:rgba(34,48,31,.45);
+  --k-font:'Nunito Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --k-font-head:'Rubik','Nunito Sans',system-ui,sans-serif;
+  --k-font-num:'Rubik',system-ui,sans-serif; --k-mono:ui-monospace,'SF Mono','Cascadia Mono',monospace;
+  --k-size:15px; --k-size-sm:14px; --k-head-weight:600; --k-head-track:0;
+  --k-radius:14px; --k-radius-sm:10px; --k-radius-lg:18px; --k-pill:999px;
+  --k-control:44px; --k-pad:20px; --k-row:14px;
+  --k-shadow-1:0 1px 2px rgba(60,50,20,.08); --k-shadow-2:0 6px 20px rgba(60,50,20,.14); --k-shadow-3:0 18px 44px rgba(60,50,20,.22);
+}
+:root[data-theme="ds-greenhouse-dark"] {
+  color-scheme: dark;
+  --k-bg:#151B14; --k-surface:#1D251B; --k-surface-2:#263023; --k-surface-3:#313D2D;
+  --k-ink:#F0F3EA; --k-ink-2:#CDD5C5; --k-ink-3:#A6B19D; --k-ink-4:#78846F;
+  --k-line:#334030; --k-line-2:#2A3527; --k-border:#44533F;
+  --k-action:#8FD27F; --k-action-hover:#A6DE98; --k-action-rgb:143,210,127; --k-on-action:#10240C;
+  --k-action-soft:#22361D; --k-action-fg:#B4E5A8;
+  --k-ok:#8FD27F; --k-ok-soft:#22361D; --k-ok-fg:#B4E5A8;
+  --k-warn:#E9AE55; --k-warn-soft:#3B2E14; --k-warn-fg:#F2C985;
+  --k-bad:#F08C78; --k-bad-soft:#40201A; --k-bad-fg:#F6B0A2;
+  --k-info:#86BBE0; --k-info-soft:#1B2D3A; --k-violet:#BFA3DD; --k-violet-soft:#2E2540;
+  --k-rail:#11160F; --k-overlay:rgba(0,0,0,.6);
+  --k-font:'Nunito Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --k-font-head:'Rubik','Nunito Sans',system-ui,sans-serif;
+  --k-font-num:'Rubik',system-ui,sans-serif; --k-mono:ui-monospace,'SF Mono','Cascadia Mono',monospace;
+  --k-size:15px; --k-size-sm:14px; --k-head-weight:600; --k-head-track:0;
+  --k-radius:14px; --k-radius-sm:10px; --k-radius-lg:18px; --k-pill:999px;
+  --k-control:44px; --k-pad:20px; --k-row:14px;
+  --k-shadow-1:0 1px 2px rgba(0,0,0,.3); --k-shadow-2:0 6px 20px rgba(0,0,0,.45); --k-shadow-3:0 18px 44px rgba(0,0,0,.6);
+}
+
+:root[data-theme="ds-console"] {
+  color-scheme: dark;
+  --k-bg:#0F1216; --k-surface:#171B21; --k-surface-2:#1E242B; --k-surface-3:#283039;
+  --k-ink:#E8ECF0; --k-ink-2:#BCC5CE; --k-ink-3:#96A1AC; --k-ink-4:#6B7682;
+  --k-line:#2B333C; --k-line-2:#232A32; --k-border:#3B4651;
+  --k-action:#F2B33D; --k-action-hover:#F7C566; --k-action-rgb:242,179,61; --k-on-action:#241800;
+  --k-action-soft:#33280F; --k-action-fg:#F7CD7E;
+  --k-ok:#5CC98A; --k-ok-soft:#153224; --k-ok-fg:#92DDB0;
+  --k-warn:#F2B33D; --k-warn-soft:#33280F; --k-warn-fg:#F7CD7E;
+  --k-bad:#F27D72; --k-bad-soft:#3E1D1A; --k-bad-fg:#F7A79F;
+  --k-info:#6FB1F0; --k-info-soft:#16293D; --k-violet:#A79BEA; --k-violet-soft:#27233F;
+  --k-rail:#0B0E11; --k-overlay:rgba(0,0,0,.65);
+  --k-font:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --k-font-head:'IBM Plex Sans',system-ui,sans-serif;
+  --k-font-num:'IBM Plex Mono',ui-monospace,monospace; --k-mono:'IBM Plex Mono',ui-monospace,'SF Mono',monospace;
+  --k-size:13px; --k-size-sm:12px; --k-head-weight:600; --k-head-track:0;
+  --k-radius:3px; --k-radius-sm:2px; --k-radius-lg:4px; --k-pill:3px;
+  --k-control:34px; --k-pad:12px; --k-row:8px;
+  --k-shadow-1:none; --k-shadow-2:0 4px 14px rgba(0,0,0,.5); --k-shadow-3:0 14px 36px rgba(0,0,0,.65);
+}
+:root[data-theme="ds-console-light"] {
+  color-scheme: light;
+  --k-bg:#ECEEF1; --k-surface:#FFFFFF; --k-surface-2:#F1F3F5; --k-surface-3:#DDE1E6;
+  --k-ink:#14181D; --k-ink-2:#343C45; --k-ink-3:#56606B; --k-ink-4:#868F99;
+  --k-line:#CED3D9; --k-line-2:#DFE3E7; --k-border:#AEB6BF;
+  --k-action:#8A5A00; --k-action-hover:#6E4700; --k-action-rgb:138,90,0; --k-on-action:#FFFFFF;
+  --k-action-soft:#F6EBD3; --k-action-fg:#6E4700;
+  --k-ok:#1D6B44; --k-ok-soft:#E0F0E7; --k-ok-fg:#155234;
+  --k-warn:#8A5A00; --k-warn-soft:#F6EBD3; --k-warn-fg:#6E4700;
+  --k-bad:#A52A20; --k-bad-soft:#F8E4E1; --k-bad-fg:#8A2119;
+  --k-info:#1F5C96; --k-info-soft:#E3EDF7; --k-violet:#55479A; --k-violet-soft:#EAE7F6;
+  --k-rail:#E2E5E9; --k-overlay:rgba(20,24,29,.5);
+  --k-font:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --k-font-head:'IBM Plex Sans',system-ui,sans-serif;
+  --k-font-num:'IBM Plex Mono',ui-monospace,monospace; --k-mono:'IBM Plex Mono',ui-monospace,'SF Mono',monospace;
+  --k-size:13px; --k-size-sm:12px; --k-head-weight:600; --k-head-track:0;
+  --k-radius:3px; --k-radius-sm:2px; --k-radius-lg:4px; --k-pill:3px;
+  --k-control:34px; --k-pad:12px; --k-row:8px;
+  --k-shadow-1:none; --k-shadow-2:0 4px 14px rgba(20,24,29,.14); --k-shadow-3:0 14px 36px rgba(20,24,29,.24);
+}
+
+/* ═══ 2 · THE APPLICATION'S TOKENS, FROM THE PRIMITIVES ════════════════ */
+
+:root[data-theme^="ds-"] {
+  --bg:var(--k-bg); --surface:var(--k-surface); --surface-2:var(--k-surface-2); --surface-3:var(--k-surface-3);
+  --overlay:var(--k-overlay);
+  --ink:var(--k-ink); --ink-2:var(--k-ink-2); --ink-3:var(--k-ink-3); --ink-4:var(--k-ink-4); --muted:var(--k-ink-3);
+  --line:var(--k-line); --line-2:var(--k-line-2); --border-strong:var(--k-border);
+  --accent-rgb:var(--k-action-rgb); --accent:var(--k-action);
+  --primary:var(--k-action); --primary-hover:var(--k-action-hover); --primary-soft:var(--k-action-soft);
+  --primary-fg:var(--k-action-fg); --text-on-primary:var(--k-on-action); --text-on-brand:var(--k-on-action);
+  --focus-ring:rgba(var(--k-action-rgb),.45);
+  --green:var(--k-ok); --green-500:var(--k-ok); --green-fg:var(--k-ok-fg); --green-soft:var(--k-ok-soft);
+  --teal:var(--k-ok); --teal-soft:var(--k-ok-soft);
+  --blue:var(--k-info); --blue-700:var(--k-info); --blue-soft:var(--k-info-soft); --blue-soft-2:var(--k-info-soft);
+  --orange:var(--k-warn); --orange-700:var(--k-warn-fg); --orange-soft:var(--k-warn-soft); --orange-soft-2:var(--k-warn-soft);
+  --amber:var(--k-warn); --amber-700:var(--k-warn-fg); --amber-fg:var(--k-warn-fg); --amber-soft:var(--k-warn-soft);
+  --red:var(--k-bad); --red-700:var(--k-bad-fg); --red-fg:var(--k-bad-fg); --red-soft:var(--k-bad-soft);
+  --violet:var(--k-violet); --violet-700:var(--k-violet); --violet-soft:var(--k-violet-soft); --purple:var(--k-violet);
+  --ch-a:var(--k-violet); --ch-b:var(--k-ok);
+  --glass-bg:var(--k-surface); --glass-border:var(--k-line); --glass-blur:none;
+  --font:var(--k-font); --font-ui:var(--k-font); --font-display:var(--k-font-head); --font-brand:var(--k-font-head);
+  --font-num:var(--k-font-num); --mono:var(--k-mono); --font-mono:var(--k-mono);
+  --ls-label:0; --ls-wide:0; --chamfer:0px; --chamfer-sm:0px;
+  --r-sm:var(--k-radius-sm); --r-md:var(--k-radius); --r-lg:var(--k-radius-lg);
+  --sh-1:var(--k-shadow-1); --sh-2:var(--k-shadow-2); --sh-3:var(--k-shadow-3); --sh-brand:none;
+  --glow-cyan:none; --scanlines:none; --clip-panel:none; --clip-notch:none;
+  /* the Mass Weed component layer (.mw-*), on the same primitives */
+  --mw-void:var(--k-bg); --mw-abyss:var(--k-bg); --mw-deep:var(--k-surface-2); --mw-hull:var(--k-surface-2); --mw-hull-2:var(--k-surface-3);
+  --mw-cyan:var(--k-action); --mw-cyan-bright:var(--k-action-fg); --mw-cyan-dim:var(--k-ink-3); --mw-cyan-deep:var(--k-line);
+  --mw-edge:var(--k-border); --mw-header:var(--k-ink); --mw-acc:var(--k-action);
+  --mw-panel:var(--k-surface); --mw-panel-2:var(--k-surface-2); --mw-panel-in:var(--k-surface-2); --mw-glass:transparent;
+  --mw-text:var(--k-ink-2); --mw-text-dim:var(--k-ink-3); --mw-text-faint:var(--k-ink-3); --mw-ink:var(--k-ink);
+  --mw-digit:var(--k-ink); --mw-digit-glow:transparent;
+  --mw-stat-hi:var(--k-ok); --mw-stat-hi-2:var(--k-ok); --mw-stat-mid:var(--k-warn); --mw-stat-mid-2:var(--k-warn);
+  --mw-stat-lo:var(--k-bad); --mw-stat-lo-2:var(--k-bad); --mw-stat-track:var(--k-surface-3); --mw-track:var(--k-surface-3);
+  --mw-legendary:var(--k-warn); --mw-epic:var(--k-violet);
+  --mw-font:var(--k-font); --mw-font-cond:var(--k-font-head); --mw-mono:var(--k-mono);
+  --mw-chamfer:0px; --mw-chamfer-sm:0px; --mw-scan:none; --mw-inner-glow:none; --mw-glow-soft:none; --mw-glow-cyan:none;
+  --mw-bg-g1:transparent; --mw-bg-g2:transparent;
+}
+
+/* ═══ 3 · SHARED RULES ═════════════════════════════════════════════════ */
+
+/* page */
+:root[data-theme^="ds-"] body { background:var(--k-bg); color:var(--k-ink); font-family:var(--k-font); font-size:var(--k-size); line-height:1.45; letter-spacing:0; }
+:root[data-theme^="ds-"] body::before, :root[data-theme^="ds-"] body::after { content:none; }
+:root[data-theme^="ds-"] *, :root[data-theme^="ds-"] *::before, :root[data-theme^="ds-"] *::after { text-shadow:none; }
+:root[data-theme^="ds-"] :focus-visible { outline:2px solid var(--k-action); outline-offset:2px; }
+
+/* sentence case everywhere: capitals with wide spacing read slowly and break in Macedonian */
+:root[data-theme^="ds-"] :is(.btn, .nav-group, .side-label, .view-title, .ttl, .panel-head, th, .tele-card .l, .pill, .badge, .cnt,
+  .exec-card-ttl, .exec-chip, .tab, .seg, label, .mw-st, .mw-tcard__dept, .mw-attr, .chip, .chip-opt, .kpi .l, .skpi .l, .field label,
+  .day-pill, .wk-day, .dh-presets-lbl, .ana-note, .ops-tag, h1, h2, h3, h4) { text-transform:none; letter-spacing:0; }
+
+/* headings */
+:root[data-theme^="ds-"] :is(h1, h2, h3, .view-title) { font-family:var(--k-font-head); font-weight:var(--k-head-weight); letter-spacing:var(--k-head-track); color:var(--k-ink); }
+:root[data-theme^="ds-"] .view-title { font-size:calc(var(--k-size) * 1.85); line-height:1.2; }
+:root[data-theme^="ds-"] .view-title::before { content:none; }
+:root[data-theme^="ds-"] .view-sub { color:var(--k-ink-3); font-size:var(--k-size); }
+
+/* rail */
+:root[data-theme^="ds-"] .sidebar { background:var(--k-rail); border-right:1px solid var(--k-line); box-shadow:none; backdrop-filter:none; }
+:root[data-theme^="ds-"] .sidebar::before, :root[data-theme^="ds-"] .sidebar::after { content:none; }
+:root[data-theme^="ds-"] .brand .gf-name, :root[data-theme^="ds-"] .gf-name { font-family:var(--k-font-head); font-weight:600; letter-spacing:0 !important; text-transform:none; color:var(--k-ink); }
+:root[data-theme^="ds-"] .gf-name :is(.gf-grow-word, b) { color:var(--k-ink); font-weight:600; background:none; -webkit-text-fill-color:currentColor; }
+:root[data-theme^="ds-"] .pp-wordmark { display:none; }
+:root[data-theme^="ds-"] .nav-group { color:var(--k-ink-3); font-family:var(--k-font); font-size:12px; font-weight:600; padding:14px 14px 4px; }
+:root[data-theme^="ds-"] .nav-group::after, :root[data-theme^="ds-"] .nav-group::before { content:none; }
+:root[data-theme^="ds-"] .nav-item { min-height:var(--k-control); border-radius:var(--k-radius); margin:1px 8px; padding:0 12px; color:var(--k-ink-2);
+  font-family:var(--k-font); font-size:var(--k-size); font-weight:500; border:0; background:none; box-shadow:none; clip-path:none; }
+:root[data-theme^="ds-"] .nav-item:hover { background:var(--k-surface-2); color:var(--k-ink); }
+:root[data-theme^="ds-"] .nav-item.active { background:var(--k-action-soft); color:var(--k-action-fg); font-weight:600; box-shadow:none; border:0; }
+:root[data-theme^="ds-"] .nav-item.active::before, :root[data-theme^="ds-"] .nav-item.active::after { content:none; }
+:root[data-theme^="ds-"] .nav-item .icon { opacity:.8; }
+:root[data-theme^="ds-"] .side-label { color:var(--k-ink-3); font-size:12px; font-weight:600; }
+:root[data-theme^="ds-"] .side-divider { background:var(--k-line); }
+:root[data-theme^="ds-"] .user-card { background:none; border:0; border-top:1px solid var(--k-line); border-radius:0; box-shadow:none; clip-path:none; }
+/* the mascot and the animated leaf are decoration: off the work screens */
+:root[data-theme^="ds-"] :is(.blaze-dock, #blaze-fab) { display:none !important; }
+:root[data-theme^="ds-"] .leaf-stage, :root[data-theme^="ds-"] .leaf-stage * { animation:none !important; filter:none !important; }
+
+/* top bar */
+:root[data-theme^="ds-"] .header { background:var(--k-surface); border-bottom:1px solid var(--k-line); box-shadow:none; backdrop-filter:none; }
+:root[data-theme^="ds-"] .header::before, :root[data-theme^="ds-"] .header::after { content:none; }
+:root[data-theme^="ds-"] .search { background:var(--k-surface); border:1px solid var(--k-border); border-radius:var(--k-radius); min-height:var(--k-control); box-shadow:none; clip-path:none; }
+:root[data-theme^="ds-"] .search input { color:var(--k-ink); font-family:var(--k-font); font-size:var(--k-size); }
+:root[data-theme^="ds-"] .lang-toggle { background:var(--k-surface-2); border:1px solid var(--k-line); border-radius:var(--k-radius); clip-path:none; }
+:root[data-theme^="ds-"] .lang-toggle span { color:var(--k-ink-3); border-radius:var(--k-radius-sm); font-family:var(--k-font); letter-spacing:0; }
+:root[data-theme^="ds-"] .lang-toggle span.on { background:var(--k-surface); color:var(--k-ink); box-shadow:var(--k-shadow-1); }
+:root[data-theme^="ds-"] .icon-btn { min-width:var(--k-control); min-height:var(--k-control); background:none; border:1px solid transparent; border-radius:var(--k-radius);
+  color:var(--k-ink-2); box-shadow:none; clip-path:none; }
+:root[data-theme^="ds-"] .icon-btn:hover { background:var(--k-surface-2); color:var(--k-ink); }
+
+/* buttons: one filled action, a neutral default, a quiet ghost */
+:root[data-theme^="ds-"] .btn { min-height:var(--k-control); padding:0 var(--k-pad); border-radius:var(--k-radius); border:1px solid var(--k-border);
+  background:var(--k-surface); color:var(--k-ink); font-family:var(--k-font); font-size:var(--k-size); font-weight:600; box-shadow:none; clip-path:none; }
+:root[data-theme^="ds-"] .btn::before, :root[data-theme^="ds-"] .btn::after { content:none; }
+:root[data-theme^="ds-"] .btn:hover { background:var(--k-surface-2); color:var(--k-ink); box-shadow:none; }
+:root[data-theme^="ds-"] .btn-sm { min-height:calc(var(--k-control) - 4px); padding:0 calc(var(--k-pad) - 4px); font-size:var(--k-size-sm); }
+:root[data-theme^="ds-"] :is(.btn-primary, .btn-orange) { background:var(--k-action); border-color:var(--k-action); color:var(--k-on-action); box-shadow:none; }
+:root[data-theme^="ds-"] :is(.btn-primary, .btn-orange):hover { background:var(--k-action-hover); border-color:var(--k-action-hover); color:var(--k-on-action); box-shadow:none; }
+:root[data-theme^="ds-"] #voice-btn { background:var(--k-surface); border-color:var(--k-border); color:var(--k-ink); }
+:root[data-theme^="ds-"] .btn-ghost { background:none; border-color:transparent; color:var(--k-ink-2); }
+:root[data-theme^="ds-"] .btn:disabled, :root[data-theme^="ds-"] .btn[disabled] { opacity:.55; }
+
+/* fields: every input, select and textarea, also on screens that never styled theirs */
+:root[data-theme^="ds-"] :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select, textarea) {
+  min-height:var(--k-control); padding:0 10px; border:1px solid var(--k-border); border-radius:var(--k-radius-sm);
+  background:var(--k-surface); color:var(--k-ink); font-family:var(--k-font); font-size:var(--k-size); box-shadow:none; }
+:root[data-theme^="ds-"] :where(textarea) { padding:8px 10px; line-height:1.4; }
+:root[data-theme^="ds-"] :where(input, select, textarea)::placeholder { color:var(--k-ink-4); }
+:root[data-theme^="ds-"] :where(input, select, textarea):focus { outline:2px solid var(--k-action); outline-offset:0; border-color:var(--k-action); }
+:root[data-theme^="ds-"] .search input { min-height:0; border:0; background:none; padding:0; outline:0; }
+
+/* containers: one card */
+:root[data-theme^="ds-"] :is(.panel, .card, .dash-card, .tele-card, .exec-card, .team-card, .modal, .sel-modal, .mw-panel, .af-block, .reg-sec) {
+  background:var(--k-surface); border:1px solid var(--k-line); border-radius:var(--k-radius-lg); box-shadow:var(--k-shadow-1); clip-path:none; backdrop-filter:none; }
+:root[data-theme^="ds-"] :is(.panel, .card, .dash-card, .tele-card, .exec-card, .team-card, .mw-panel)::before,
+:root[data-theme^="ds-"] :is(.panel, .card, .dash-card, .tele-card, .exec-card, .team-card, .mw-panel)::after { content:none; }
+:root[data-theme^="ds-"] :is(.modal, .sel-modal) { box-shadow:var(--k-shadow-3); }
+:root[data-theme^="ds-"] .panel-head { border-bottom:1px solid var(--k-line-2); padding:var(--k-row) var(--k-pad); background:none; }
+:root[data-theme^="ds-"] .panel-head .ttl { font-family:var(--k-font-head); font-size:calc(var(--k-size) * 1.15); font-weight:var(--k-head-weight); color:var(--k-ink); }
+:root[data-theme^="ds-"] .panel-head .cnt { background:none; border:0; color:var(--k-ink-3); font-size:var(--k-size-sm); font-weight:500; }
+:root[data-theme^="ds-"] .tele-card .v, :root[data-theme^="ds-"] .kpi .v { font-family:var(--k-font-num); font-weight:600; color:var(--k-ink); }
+:root[data-theme^="ds-"] .tele-card .l { color:var(--k-ink-3); font-size:var(--k-size-sm); font-weight:500; }
+
+/* tables */
+:root[data-theme^="ds-"] th { color:var(--k-ink-3); font-family:var(--k-font); font-size:var(--k-size-sm); font-weight:600; }
+:root[data-theme^="ds-"] td { color:var(--k-ink); }
+
+/* status: one badge shape; the word carries the meaning */
+:root[data-theme^="ds-"] :is(.pill, .badge, .mw-st, .ops-tag, .exec-chip) { border-radius:var(--k-pill); border:0; font-family:var(--k-font); font-size:12px; font-weight:600;
+  padding:3px 10px; background:var(--k-surface-3); color:var(--k-ink); box-shadow:none; clip-path:none; }
+:root[data-theme^="ds-"] :is(.mw-st--done, .mw-st--completed) { background:var(--k-ok-soft); color:var(--k-ok-fg); }
+:root[data-theme^="ds-"] :is(.mw-st--stuck, .ops-tag.stuck, .ops-tag.overdue) { background:var(--k-bad-soft); color:var(--k-bad-fg); }
+:root[data-theme^="ds-"] .mw-st--in_review { background:var(--k-warn-soft); color:var(--k-warn-fg); }
+
+/* week strip and day pills */
+:root[data-theme^="ds-"] :is(.day-pill, .wk-day, .week-strip button) { border-radius:var(--k-radius); box-shadow:none; clip-path:none; font-family:var(--k-font); }
+
+/* registers: the boxes a person fills are white; what the system supplies is plain text */
+:root[data-theme^="ds-"] { --field-bg:var(--k-surface); --field-line:var(--k-border); }
+:root[data-theme^="ds-"] .reg-sec { padding:var(--k-pad); margin:12px 0; }
+:root[data-theme^="ds-"] .reg-sec table :is(input, select, textarea) { min-height:calc(var(--k-control) - 6px); font-size:var(--k-size); }
+:root[data-theme^="ds-"] tr[data-reg-system] td { color:var(--k-ink-2); }
+
+/* the home panel "This week" */
+:root[data-theme^="ds-"] .mw-step { background:var(--k-surface) !important; border-radius:var(--k-radius) !important; border-width:0 !important; border-top:4px solid var(--k-line) !important; padding:10px 2px 0 !important; }
+:root[data-theme^="ds-"] .mw-step[data-done="1"] { border-top-color:var(--k-ok) !important; }
+:root[data-theme^="ds-"] .mw-step[data-next="1"] { border-top-color:var(--k-ink) !important; }
+
+/* the assistant drawer casts no shadow while it is closed */
+:root[data-theme^="ds-"] .assistant-drawer:not(.open) { box-shadow:none; }
+:root[data-theme^="ds-"] .assistant-drawer { background:var(--k-surface); border-left:1px solid var(--k-line); }
+:root[data-theme^="ds-"] :is(.tele-card, .day-pill, .wk-day) { box-shadow:var(--k-shadow-1); }
+
+/* toasts and overlays */
+:root[data-theme^="ds-"] .toast { background:var(--k-ink); color:var(--k-bg); border:0; border-radius:var(--k-radius); box-shadow:var(--k-shadow-2); clip-path:none; }
+:root[data-theme^="ds-"] .overlay { background:var(--k-overlay); backdrop-filter:none; }
+
+/* empty states say what belongs there */
+:root[data-theme^="ds-"] :is(.kempty, .dh-empty, .ana-note) { color:var(--k-ink-3); font-style:normal; font-size:var(--k-size); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme^="ds-"] * { animation-duration:.01ms !important; transition-duration:.01ms !important; }
+}

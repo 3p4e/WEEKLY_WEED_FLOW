@@ -81,6 +81,8 @@
   };
   // the workbooks write labels as "Macedonian | English"
   const bi = (x) => { const p = String(x || '').split(' | '); return p.length === 2 ? (GF.state.lang === 'mk' ? p[0] : p[1]) : String(x || ''); };
+  // "Prepared (QC Manager)" → "QC Manager": the step already says what is done, the line says by whom
+  const who = (label) => { const t = bi(label), m = /\(([^()]+)\)\s*$/.exec(t); return m ? m[1] : t; };
   const dm = (iso) => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : '';
   const weekBlock = (w) => {
     if (!w) return '';
@@ -114,17 +116,17 @@
       const filled = r.rows > 0 || r.status !== 'none';
       const list = [{ t: AL('Fill the registers', 'Пополнете ги регистрите'), done: filled, sub: r.rows ? `${r.rows} ${AL('rows', 'редови')}` : '' }]
         .concat(r.steps
-          ? r.steps.map(x => ({ t: names[x.step] || x.step, done: !!x.signed_by, sub: GF.esc(x.signed_by || bi(x.label)), next: r.next === x.step }))
+          ? r.steps.map(x => ({ t: names[x.step] || x.step, done: !!x.signed_by, sub: GF.esc(x.signed_by || who(x.label)), next: r.next === x.step }))
           : [{ t: AL('Submitted', 'Поднесено'), done: r.status === 'locked', sub: '', next: r.status === 'draft' }]);
       if (!filled) list[0].next = true;
       const action = !filled || r.status === 'none'
         ? `<button class="btn btn-sm btn-primary" data-mw-act="registers" onclick="GF.setView('registers')">${AL('Open the registers', 'Отвори ги регистрите')}</button>
            <button class="btn btn-sm" data-mw-act="report" onclick="GF.setView('report')">${AL('Open the report', 'Отвори го извештајот')}</button>`
         : r.mine ? `<button class="btn btn-sm btn-primary" data-mw-act="sign" onclick="GF.setView('signoffs')">${AL('Sign your line', 'Потпишете го вашиот ред')}</button>`
-        : r.next ? `<span style="font-size:12px;color:var(--ink-3)">${AL('Waiting for', 'Се чека')}: ${GF.esc(bi((r.steps.find(x => x.step === r.next) || {}).label))}</span>`
+        : r.next ? `<span style="font-size:12px;color:var(--ink-3)">${AL('Waiting for', 'Се чека')}: ${GF.esc(who((r.steps.find(x => x.step === r.next) || {}).label))}</span>`
         : `<span style="font-size:12px;color:var(--green)">✓ ${AL('This week\'s report is complete', 'Извештајот за оваа недела е завршен')}</span>`;
       steps = `<div class="mw-steps" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 8px">${list.map((x, i) => `
-          <div class="mw-step" data-done="${x.done ? 1 : 0}" style="flex:1;min-width:120px;border:1px solid ${x.next && !x.done ? 'var(--primary)' : 'var(--line)'};border-radius:8px;padding:6px 8px;background:var(--surface-2)">
+          <div class="mw-step" data-done="${x.done ? 1 : 0}" data-next="${x.next && !x.done ? 1 : 0}" style="flex:1;min-width:120px;border:1px solid ${x.next && !x.done ? 'var(--primary)' : 'var(--line)'};border-radius:8px;padding:6px 8px;background:var(--surface-2)">
             <div style="font-size:12.5px;font-weight:600;color:${x.done ? 'var(--green)' : 'var(--ink)'}">${x.done ? '✓' : i + 1 + '.'} ${x.t}</div>
             <div style="font-size:11px;color:var(--ink-3);min-height:14px">${x.sub || ''}</div>
           </div>`).join('')}</div>
