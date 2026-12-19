@@ -23,7 +23,7 @@ const WEB = path.join(__dirname, '..', '..', 'web');
 const CSS = fs.readFileSync(path.join(WEB, 'gf', 'system.css'), 'utf8');
 const INDEX = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
 const CORE = fs.readFileSync(path.join(WEB, 'gf', 'core.js'), 'utf8');
-const IDS = ['almanac', 'almanac-dark', 'greenhouse', 'greenhouse-dark'];
+const IDS = ['almanac', 'almanac-dark', 'greenhouse', 'greenhouse-dark', 'massweed-dark', 'massweed-light'];
 
 // every declaration block whose selector is exactly `sel`, merged in order
 function block(sel) {
@@ -79,7 +79,7 @@ test('every theme and accent meets WCAG AA', () => {
 
 test('an accent changes the action only, never a verdict', () => {
   const blocks = CSS.match(/:root\[data-theme="[a-z-]+"\]\[data-accent="\d"\]\s*\{[^}]*\}/g) || [];
-  assert.equal(blocks.length, 8, 'two extra accents for each of the four themes');
+  assert.equal(blocks.length, 12, 'two extra accents for each of the six themes');
   for (const b of blocks) {
     const keys = (b.match(/--k-[a-z-]+(?=:)/g) || []);
     assert.ok(keys.length && keys.every(k => k.startsWith('--k-action') || k === '--k-on-action'), b.slice(0, 80));

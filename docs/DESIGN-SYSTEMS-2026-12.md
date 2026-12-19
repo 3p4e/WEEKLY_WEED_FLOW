@@ -151,3 +151,18 @@ Order of work:
 1. A **component sheet board** for each system on the design canvas. It shows every part above, in every state (rest, hover, pressed, focus, disabled), light and dark. The owner approves it before the code goes in.
 2. Build it in `system.css`: Mass Weed first, as fresh themes `massweed-dark` and `massweed-light`.
 3. Then the rail, then the QC screens, then the remaining gaps.
+
+### Built 2026-12-19: the parts, shapes and motion (`web/gf/anatomy.css`, `web/gf/motion.js`)
+
+- **Mass Weed was rebuilt from scratch** as the themes `massweed-dark` and `massweed-light`. It shares no code or rules with the old `mass-weed.css`, whose rules no longer match any theme. Saved `mass-weed` and `mass-weed-light` choices move to the new themes. The accents are Normandy cyan, Citadel gold and Thessia violet, and they are switched with `data-accent` like the other two systems. The mascot is gone from all three systems.
+- **Each system draws every part its own way:** buttons, eyebrows, headings, panels, fields, chips, tabs, tables, rail, steps, the registers section bar, modals and notices.
+- **Motion:**
+  - **Almanac:** pages settle in; modals turn like a page from the spine.
+  - **Mass Weed:** small cards tilt in 3D toward the pointer, with a light that follows it; big numbers float in front of the panel; modals and notices warp in; a star field shifts with the pointer (parallax); status lights blink.
+  - **Greenhouse:** springy, squashy buttons; cushions that lift on hover; background bubbles that drift slowly; leaf-shaped steps that breathe; sheets that rise from below.
+- **Rules for motion:** only transform and opacity are animated. Hover effects need a real pointer. Views stagger in only when you switch to them, not on a refresh. With reduced motion turned on, nothing moves.
+- **Checks:**
+  - Frontend tests: 837 pass, including WCAG AA contrast for all six themes and their accents.
+  - Real-browser e2e tests: 21 pass, plus 2 skipped. One of the skips is the mascot test, now marked skip with the reason.
+  - Screenshots of My Day and the registers in all five themes looked right.
+- **Skills:** a search for new designer skills to add found nothing. I used the motion rules of the design-engineering skill that was already installed.

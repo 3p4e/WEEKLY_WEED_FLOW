@@ -23,12 +23,14 @@
        accents (gf_accent -> data-accent; Mass Weed keeps its data-skin hues).
        Once per browser (gf_sys) a saved look moves to Almanac of the same
        brightness, the proposed default; any look chosen afterwards is kept. */
-    var SYS=['almanac','almanac-dark','greenhouse','greenhouse-dark'];
+    var SYS=['almanac','almanac-dark','greenhouse','greenhouse-dark','massweed-dark','massweed-light'];
+    /* the old Mass Weed HUD was replaced by the fresh system (2026-12-19) */
     var t=localStorage.getItem('gf_theme');
     if(!localStorage.getItem('gf_sys')){
       t=(t&&t!=='mass-weed-light'&&LIGHT.indexOf(t)<0)?'almanac-dark':'almanac';
       try{localStorage.setItem('gf_theme',t);localStorage.setItem('gf_sys','1');}catch(e){}
     }
+    if(t==='mass-weed'||t==='mass-weed-light'){t=t==='mass-weed'?'massweed-dark':'massweed-light';try{localStorage.setItem('gf_theme',t);}catch(e){}}
     var ac=localStorage.getItem('gf_accent');
     if(ac==='2'||ac==='3'){document.documentElement.dataset.accent=ac;}
     if(t&&CORE.indexOf(t)<0&&SYS.indexOf(t)<0){t=LIGHT.indexOf(t)<0?'mass-weed':'mass-weed-light';try{localStorage.setItem('gf_theme',t);}catch(e){}}
@@ -62,6 +64,7 @@
   <link rel="stylesheet" href="gf/entry.css">
   <link rel="stylesheet" href="gf/mass-weed.css">
   <link rel="stylesheet" href="gf/system.css">
+  <link rel="stylesheet" href="gf/anatomy.css">
 </head>
 <body>
 <div id="app">
@@ -234,6 +237,7 @@
 <script src="gf/boot-guard.js"></script>
 <script src="gf/data.js"></script>
 <script src="gf/core.js"></script>
+<script src="gf/motion.js"></script>
 <script src="gf/chooser.js"></script>
 <script src="gf/datepicker.js"></script>
 <script src="gf/codefield.js"></script>

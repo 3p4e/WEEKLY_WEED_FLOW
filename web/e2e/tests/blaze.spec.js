@@ -13,7 +13,9 @@ test.beforeAll(() => {
   creds = seedOrg();
 });
 
-test('Blaze sits in the rail below the menu, opens the assistant, floats and docks back', async ({ page }) => {
+// Skipped 2026-12-19: no design system shows the mascot any more (owner: no decorative effects on work
+// screens; the old Mass Weed HUD it lived in was replaced). The assistant itself is covered by the next test.
+test.skip('Blaze sits in the rail below the menu, opens the assistant, floats and docks back', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });   // a desktop rail with empty fill below the menu
   await login(page, creds.username, creds.password);
   // Blaze belongs to the Mass Weed system; Almanac and Greenhouse keep the work screens free

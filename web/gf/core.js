@@ -506,6 +506,7 @@ GF.setLang = (l) => { GF.state.lang = l; localStorage.setItem('gf_lang', l); GF.
 // Core (non-Carbon) skins: their full derived-token sets live in app.css /
 // mass-weed.css, so they never carry the data-skin-carbon marker.
 GF.THEME_CORE = { 'mass-weed': 1, 'mass-weed-light': 1,
+  'massweed-dark': 1, 'massweed-light': 1,
   'almanac': 1, 'almanac-dark': 1, 'greenhouse': 1, 'greenhouse-dark': 1 };
 GF.THEMES = [
   // EXCLUSIVE MASS WEED (owner directive 2026-07-31): the app has ONE visual
@@ -521,6 +522,8 @@ GF.THEMES = [
   { id: 'almanac-dark',    name: 'Almanac · dark',     group: 'dark' },
   { id: 'greenhouse',      name: 'Greenhouse',         group: 'light' },
   { id: 'greenhouse-dark', name: 'Greenhouse · dark',  group: 'dark' },
+  { id: 'massweed-dark',   name: 'Mass Weed',          group: 'dark' },
+  { id: 'massweed-light',  name: 'Mass Weed · light',  group: 'light' },
 ];
 // The three systems: each is a light and a dark theme plus three accents. Mass Weed's
 // accents are its own hue schemes (data-skin); the others use data-accent (gf/system.css).
@@ -529,10 +532,10 @@ GF.DESIGN_SYSTEMS = [
     sub_en: 'Warm editorial — paper tones, serif titles. Calm for reading and signing.',
     sub_mk: 'Топол уреднички — тонови на хартија, серифни наслови. Мирен за читање и потпишување.',
     accents: [{ en: 'Evergreen', mk: 'Зимзелена', hex: '#0B5D50' }, { en: 'Harbor', mk: 'Пристаниште', hex: '#1D4E89' }, { en: 'Clay', mk: 'Глина', hex: '#9A4A1F' }] },
-  { id: 'mass-weed', light: 'mass-weed-light', dark: 'mass-weed', en: 'Mass Weed', mk: 'Mass Weed',
-    sub_en: 'Command HUD — deep navy, cyan edges, condensed capitals. For control rooms and wall screens.',
+  { id: 'mass-weed', light: 'massweed-light', dark: 'massweed-dark', en: 'Mass Weed', mk: 'Mass Weed',
+    sub_en: 'Ship console — cut-corner plates, glass panels that tilt in 3D, status lights. For control rooms and wall screens.',
     sub_mk: 'Команден HUD — темно сина, цијан рабови, збиени големи букви. За контролни соби и ѕидни екрани.',
-    accents: [{ en: 'Alliance', mk: 'Алијанса', hex: '#5EC8F0', skin: 'alliance' }, { en: 'Spectre', mk: 'Спектар', hex: '#3FE0A0', skin: 'spectre' }, { en: 'Citadel', mk: 'Цитадела', hex: '#F0C05E', skin: 'citadel' }] },
+    accents: [{ en: 'Normandy', mk: 'Нормандија', hex: '#5EC8F0' }, { en: 'Citadel', mk: 'Цитадела', hex: '#F2B33D' }, { en: 'Thessia', mk: 'Тесија', hex: '#B79BFF' }] },
   { id: 'greenhouse', light: 'greenhouse', dark: 'greenhouse-dark', en: 'Greenhouse', mk: 'Стаклена градина',
     sub_en: 'Tactile floor — large rounded targets, strong contrast. For tablets in the grow rooms.',
     sub_mk: 'Допир во погон — големи заоблени копчиња, силен контраст. За таблети во одгледувалните.',
@@ -542,13 +545,11 @@ GF.systemOf = (themeId) => GF.DESIGN_SYSTEMS.find(d => d.light === themeId || d.
 GF.isDarkTheme = (themeId) => (GF.themeById(themeId) || {}).group === 'dark';
 GF.curAccent = () => {
   const sys = GF.systemOf(GF.curTheme());
-  if (sys.id === 'mass-weed') { const i = sys.accents.findIndex(a => a.skin === GF.curMWSkin()); return i < 0 ? 0 : i; }
   const a = document.documentElement.dataset.accent;
   return a === '2' ? 1 : a === '3' ? 2 : 0;
 };
 GF.setAccent = (i) => {
   const sys = GF.systemOf(GF.curTheme());
-  if (sys.id === 'mass-weed') { GF.setMWSkin((sys.accents[i] || sys.accents[0]).skin); return; }
   const root = document.documentElement;
   if (i === 1 || i === 2) root.dataset.accent = String(i + 1); else delete root.dataset.accent;
   try { localStorage.setItem('gf_accent', String(i + 1)); } catch (e) {}
@@ -564,8 +565,9 @@ GF.LEGACY_LIGHT = ['light', 'amber-glow-light', 'aurora-light', 'azure-silence-l
   'blush-slate-light', 'console-horizon-light', 'jade-matrix-light', 'jade-mint-light',
   'kawaii', 'miami-neon-light', 'playlist-mint-light', 'retro-98', 'steel-mist-light',
   'winter-blush-light'];
-GF.healTheme = (id) => (GF.themeById(id) ? id
-  : GF.LEGACY_LIGHT.indexOf(id) >= 0 ? 'mass-weed-light' : 'mass-weed');
+GF.healTheme = (id) => (id === 'mass-weed' ? 'massweed-dark' : id === 'mass-weed-light' ? 'massweed-light'
+  : GF.themeById(id) ? id
+  : GF.LEGACY_LIGHT.indexOf(id) >= 0 ? 'massweed-light' : 'massweed-dark');
 GF.themeById = (id) => GF.THEMES.find(t => t.id === id);
 GF.curTheme = () => GF.healTheme(document.documentElement.dataset.theme);
 GF.syncThemeBtn = () => {
