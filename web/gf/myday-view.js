@@ -70,7 +70,14 @@
     const st = GF.WWF._myday;
     st.weekAt = Date.now();
     try { st.week = await GF.API._req('GET', '/me/week'); } catch (e) { st.week = st.week || false; }
-    if (GF.state.view === 'myday') GF.render.all();
+    if (['myday', 'depthome', 'exec'].includes(GF.state.view)) GF.render.all();
+  };
+  // The same panel on the department home and the executive overview: it is read (again after a
+  // minute) by whichever of the three screens is open.
+  GF.WWF.weekPanel = () => {
+    const st = GF.WWF._myday;
+    if (GF.API.token && Date.now() - st.weekAt > 60000) loadWeek();
+    return weekBlock(st.week);
   };
   // the workbooks write labels as "Macedonian | English"
   const bi = (x) => { const p = String(x || '').split(' | '); return p.length === 2 ? (GF.state.lang === 'mk' ? p[0] : p[1]) : String(x || ''); };
@@ -84,6 +91,20 @@
       go('mywork', w.tasks.blocked, 'blocked', 'блокирани', 'var(--red)'),
       go('signoffs', (w.signatures || []).length, 'waiting for your signature', 'чекаат ваш потпис', 'var(--amber)'),
     ].join('');
+    // executives: the week across the departments, and what waits for their decision
+    let exec = '';
+    const x = w.executive;
+    if (x) {
+      const late = (x.not_submitted || []).map(d => GF.esc(AL(d.name, d.name_mk || d.name))).join(', ');
+      exec = `<div id="mw-exec" style="margin-top:8px;font-size:12.5px;color:var(--ink-2)">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <span><b>${x.submitted}</b> / ${x.departments} ${AL('departments have submitted', 'сектори поднеле')} · <b>${x.approved}</b> ${AL('approved', 'одобрени')}</span>
+            ${x.undecided ? `<button class="btn btn-sm" data-mw="decisions" style="border-color:var(--amber);color:var(--amber)" onclick="GF.setView('decisions')"><b>${x.undecided}</b> ${AL('requests waiting for a decision', 'барања чекаат одлука')}</button>` : ''}
+            <button class="btn btn-sm" data-mw-act="execreport" onclick="GF.setView('execreport')">${AL('Open the executive report', 'Отвори го извршниот извештај')}</button>
+          </div>
+          ${late ? `<div style="margin-top:4px;color:var(--ink-3)">${AL('Not submitted yet', 'Сè уште не поднеле')}: ${late}</div>` : ''}
+        </div>`;
+    }
     let steps = '';
     const r = w.report;
     if (r) {
@@ -107,12 +128,12 @@
           </div>`).join('')}</div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${action}</div>`;
     }
-    if (!chips && !steps) return '';
+    if (!chips && !steps && !exec) return '';
     return `<div class="panel" id="md-week" style="margin-bottom:12px">
         <div class="panel-head"><span class="ttl">${AL('This week', 'Оваа недела')}</span>
           <span class="cnt" title="${AL('The report is due on Friday by 14:00', 'Извештајот се поднесува во петок до 14:00')}">${AL('report due', 'извештај до')} ${dm(w.deadline)} 14:00</span></div>
         <div class="panel-body" style="padding:8px 14px 12px">
-          ${chips ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${chips}</div>` : ''}${steps}
+          ${chips ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${chips}</div>` : ''}${steps}${exec}
         </div>
       </div>`;
   };
@@ -120,7 +141,6 @@
   GF.views.myday = () => {
     const st = GF.WWF._myday;
     if (st.acks === null) { st.acks = undefined; loadAcks(); }
-    if (GF.API.token && Date.now() - st.weekAt > 60000) loadWeek();
     const mine = myTasks();
     const today = mine.filter(isToday);
     const open = today.filter(t => t.status !== 'done')
@@ -213,7 +233,7 @@
         ${kpi(acks.length, AL('To acknowledge', 'За потврда'), acks.length ? 'var(--amber)' : 'var(--green)')}
         ${kpi(mine.filter(t => t.status === 'stuck').length, GF.t('stuck'), 'var(--red)')}
       </div>
-      ${weekBlock(st.week)}
+      ${GF.WWF.weekPanel()}
       ${ackBlock}
       <div class="panel">
         <div class="panel-head"><span class="ttl">${AL('Today', 'Денес')} · ${GF.dayLabel(GF.todayDay)}</span><span class="cnt">${open.length}</span></div>

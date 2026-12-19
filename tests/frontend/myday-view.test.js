@@ -141,3 +141,25 @@ test('This week: my line to sign, nothing started, and nothing to show', () => {
   assert.doesNotMatch(GF.views.myday(), /id="md-week"/);
   h.close();
 });
+
+test('This week for an executive: submitted and approved, who has not submitted, requests to decide', () => {
+  const h = loadMyday();
+  const { GF } = h;
+  GF.WWF._myday.week = { deadline: '2026-07-31', tasks: { overdue: 0, blocked: 0, due_today: 0 }, signatures: [],
+    report: null, executive: { departments: 9, submitted: 7, approved: 4, undecided: 3, not_submitted: [
+      { department_id: 'a', name: 'Warehouse and Logistics', name_mk: 'Магацин и логистика', status: 'draft' },
+      { department_id: 'b', name: 'Procurement', name_mk: 'Набавки', status: 'none' }] } };
+  // the panel is shared: the department home and the executive overview render the same thing
+  const html = GF.WWF.weekPanel();
+  assert.match(html, /id="mw-exec"/);
+  assert.match(html, /<b>7<\/b> \/ 9 departments have submitted · <b>4<\/b> approved/);
+  assert.match(html, /data-mw="decisions"[^>]*><b>3<\/b> requests waiting for a decision/);
+  assert.match(html, /Not submitted yet: Warehouse and Logistics, Procurement/);
+  assert.match(html, /data-mw-act="execreport"/);
+  // all in, nothing to decide: the line stays, the button and the list go
+  GF.WWF._myday.week.executive = { departments: 9, submitted: 9, approved: 9, undecided: 0, not_submitted: [] };
+  const done = GF.WWF.weekPanel();
+  assert.match(done, /<b>9<\/b> \/ 9/);
+  assert.doesNotMatch(done, /data-mw="decisions"|Not submitted yet/);
+  h.close();
+});

@@ -9,6 +9,10 @@ One call answers what a person otherwise collects from four screens:
         report      my department's report of this week as four steps —
                     fill, prepared, reviewed, approved — with who signed and
                     which step is next (department managers)
+        executive   for the executives: how many departments have submitted
+                    and how many reports are approved, which departments
+                    have not submitted, and the requests of the year still
+                    waiting for a decision
 
 It reads only; every action still happens on the screen that owns it
 (registers, the report, sign-off). The week is the R14 report week
@@ -23,8 +27,9 @@ from app.api.signoffs import _active, _doc_and_lines, inbox
 from app.api.weekwindow import report_window
 from app.db import rls
 from app.deps import dept_scope, require_password_set
-from app.roles import ELEVATED_ROLES
+from app.roles import ELEVATED_ROLES, EXECUTIVE_ROLES
 from app.signoff import STEPS, lines_for, may_sign, next_step
+from app.workbook_departments import WORKBOOK_DEPARTMENTS
 from app.worktime import facility_today
 
 router = APIRouter(tags=["my week"])
@@ -85,6 +90,29 @@ async def _report(c, user: dict, sat) -> dict | None:
     return out
 
 
+async def _executive(c, today, sat) -> dict:
+    """The week across the departments that report (the workbook departments
+    of this organisation), and the year's requests without a decision."""
+    from app.api.execloop import requests_for      # execloop imports the registers, as this does
+    codes = {wwf: wb for wb, wwf, _en, _mk in WORKBOOK_DEPARTMENTS}
+    depts = [d for d in await c.fetch("SELECT id, code, name, name_mk FROM departments ORDER BY name")
+             if d["code"] in codes]
+    docs = {r["department_id"]: r for r in await c.fetch(
+        "SELECT d.department_id, d.status, EXISTS (SELECT 1 FROM document_signoffs s"
+        "   WHERE s.document_id = d.id AND s.step = 'approved' AND s.superseded_at IS NULL) AS approved"
+        " FROM weekly_documents d WHERE d.kind='report' AND d.week_start=$1", sat)}
+    waiting = [{"department_id": str(d["id"]), "name": d["name"], "name_mk": d["name_mk"],
+                "status": docs[d["id"]]["status"] if d["id"] in docs else "none"}
+               for d in depts if d["id"] not in docs or docs[d["id"]]["status"] != "locked"]
+    reqs = await requests_for(c, today.year)
+    decided = {r["request_key"] for r in await c.fetch(
+        "SELECT request_key FROM exec_decisions WHERE request_year=$1", today.year)}
+    return {"departments": len(depts), "submitted": len(depts) - len(waiting),
+            "approved": sum(1 for d in depts if d["id"] in docs and docs[d["id"]]["approved"]),
+            "not_submitted": waiting,
+            "undecided": sum(1 for r in reqs if r["open"] and r["request_key"] not in decided)}
+
+
 @router.get("/me/week")
 async def my_week(user: dict = Depends(require_password_set)):
     today = facility_today()
@@ -93,6 +121,8 @@ async def my_week(user: dict = Depends(require_password_set)):
     async with rls(user) as c:
         tasks = await _tasks(c, user, today)
         report = await _report(c, user, sat) if elevated else None
+        executive = await _executive(c, today, sat) if user["role"] in EXECUTIVE_ROLES else None
     signatures = await inbox(user) if elevated else []
     return {"today": today.isoformat(), "week_start": sat.isoformat(), "deadline": fri.isoformat(),
-            "tasks": tasks, "signatures": signatures, "report": report, "steps": list(STEPS)}
+            "tasks": tasks, "signatures": signatures, "report": report, "executive": executive,
+            "steps": list(STEPS)}

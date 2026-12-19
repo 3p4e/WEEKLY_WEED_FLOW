@@ -63,4 +63,33 @@ async def test_my_week_for_a_manager_a_signer_and_an_operator(client, admin_head
     assert [s["document_id"] for s in qa["signatures"]] == [doc] and qa["signatures"][0]["step"] == "reviewed"
     assert qa["report"]["status"] == "none"          # QA's own department has not started
 
+    # an executive sees the week across the departments; a manager does not get that block
+    ceo_h, _ = await _person(client, h, "CEO")
+    ex = (await client.get("/me/week", headers=ceo_h)).json()["executive"]
+    assert ex["departments"] == 9 and ex["submitted"] == 1 and ex["approved"] == 0 and ex["undecided"] == 0
+    assert len(ex["not_submitted"]) == 8 and "Quality Control" not in [d["name"] for d in ex["not_submitted"]]
+    assert (await client.get("/me/week", headers=qc_h)).json()["executive"] is None
+    # an open issue of a department is a request waiting for a decision
+    secs = (await client.get("/registers/sections", params={"department_id": depts["logistics"],
+                                                            "mode": "weekly"}, headers=h)).json()
+    issues = next(s for s in secs if s["key"] == "issues")
+    week = (await client.get("/me/week", headers=qc_h)).json()["report"]["period"]
+    r = await client.post("/registers/rows", json={"section_id": issues["id"], "period": week,
+                                                   "data": {"issue": "Cold room door seal"}}, headers=h)
+    assert r.status_code == 201, r.text
+    assert (await client.get("/me/week", headers=ceo_h)).json()["executive"]["undecided"] == 1
+
+    # reopening tells the person who had signed (the reopener is QA here; the preparer is told)
+    r = await client.post(f"/reports/documents/{doc}/reopen",
+                          json={"reason": "Two test results were entered on the wrong batch", "password": PW},
+                          headers=qa_h)
+    assert r.status_code == 200, r.text
+    inbox = (await client.get("/notifications", headers=qc_h)).json()
+    items = inbox["items"] if isinstance(inbox, dict) else inbox
+    mine = [n for n in items if (n.get("event") or n).get("verb") == "report_reopened"]
+    assert len(mine) == 1, items
+    ev = mine[0].get("event") or mine[0]
+    assert ev["params"]["reason"].startswith("Two test results") and ev["params"]["department"] == "qc"
+    assert (await client.get("/me/week", headers=qc_h)).json()["report"]["status"] == "draft"
+
     assert (await client.get("/me/week")).status_code == 401

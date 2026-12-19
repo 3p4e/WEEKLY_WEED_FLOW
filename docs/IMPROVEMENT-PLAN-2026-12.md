@@ -237,12 +237,34 @@ needs to know what people actually open, which the application does not record.
 - Not run locally: the full backend suite.
 - Second-opinion review of `myweek.py` by `qwen/qwen4-35b-a3b`: no findings.
 
+### Built next (same day)
+
+- **The panel on the department home and the executive overview.** One renderer
+  (`GF.WWF.weekPanel` in `myday-view.js`) serves all three screens, so they
+  cannot drift apart.
+- **For executives** `GET /me/week` adds `executive`: how many of the reporting
+  departments have submitted and how many reports are approved, which
+  departments have not submitted (never compiled or still a draft), and how many
+  open requests of the year have no decision. The panel shows these with a
+  button to the decisions and one to the executive report. Managers do not get
+  this block.
+- **A notification when a report is reopened** (`signoffs._notify_reopened`, verb
+  `report_reopened`): everyone whose signature was set aside and whoever
+  prepares the report is told, with the reason. The inbox has the text in both
+  languages and a filter label.
+- Checks: `test_myweek.py` extended (executive block, a request to decide, the
+  reopen notification reaching the preparer); 15 backend tests across my week,
+  sign-off and the executive loop; 831 frontend tests; real-browser suite 21
+  passed, 1 skipped on purpose. Not run locally: the full backend suite.
+- Second-opinion review by `qwen/qwen4-35b-a3b`: one finding, not reachable — it
+  feared an empty list of sign-off lines in the notification, but the reopen
+  answers 409 for such a document before anything is changed.
+
 ### Next in stage 3
 
-1. The same panel on the department home and the executive home (for executives:
-   requests awaiting a decision, reports awaiting approval, departments late).
-2. Notify when a report is reopened.
-3. E-mail as a second channel — needs a mail server and an owner decision on
+1. E-mail as a second channel — needs a mail server and an owner decision on
    which events deserve an e-mail.
-4. Record which screens each role opens (counts only, no content), so the next
+2. Record which screens each role opens (counts only, no content), so the next
    cut of the rail is made on evidence.
+3. "Late" after the deadline: today the panel says who has not submitted; after
+   Friday 14:00 it should say so in red and notify the manager once.
