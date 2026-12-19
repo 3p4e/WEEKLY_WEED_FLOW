@@ -294,7 +294,7 @@
       || (s.sample_id || '').toLowerCase().includes(q)
       || (s.batch_id || '').toLowerCase().includes(q)
       || (s.material_code || '').toLowerCase().includes(q));
-    if (!rows.length) return `<div class="ana-note">${GF.t('no_tasks')}</div>`;
+    if (!rows.length) return `<div class="ana-note">${GF.t('qc_none')}</div>`;
     return rows.map(s => `
       <div class="qms-row ${st.sel === s.id ? 'on' : ''}" onclick="GF.WWF.qcSamplePick('${s.id}')">
         <span class="mono qms-code">${GF.esc(s.sample_id)}</span>
@@ -360,7 +360,7 @@
             <input id="qsp-formula" placeholder="${AL('Sample size formula (optional)', 'Формула за големина (опц.)')}">
             <input id="qsp-min" type="number" min="0" max="100000" placeholder="${AL('Min size', 'Мин.')}" style="width:80px">
             <input id="qsp-max" type="number" min="0" max="100000" placeholder="${AL('Max size', 'Макс.')}" style="width:80px">
-            <button class="btn btn-sm btn-primary" onclick="GF.WWF.qcPlanCreate()">${GF.t('create_task') || 'Create'}</button>
+            <button class="btn btn-sm btn-primary" onclick="GF.WWF.qcPlanCreate()">${GF.t('qc_create')}</button>
           </div>
         </div>` : '';
       return head + zone + tabs + createPlan + `
@@ -403,14 +403,14 @@
             searchable: true, placeholder: AL('No plan', 'Без план'), options: planOptions })}
           <input id="qsm-notes" placeholder="${AL('Notes (optional)', 'Белешки (опц.)')}" value="${dv('notes')}" oninput="GF.WWF.qcSampleDraft('notes', this.value)">
           <label style="display:flex;align-items:center;gap:6px"><input id="qsm-ret" type="checkbox" ${dr.ret ? 'checked' : ''} onchange="GF.WWF.qcSampleDraft('ret', this.checked)">${AL('Retention sample', 'Резервен примерок')}</label>
-          <button class="btn btn-sm btn-primary" onclick="GF.WWF.qcSampleCreate()">${GF.t('create_task') || 'Create'}</button>
+          <button class="btn btn-sm btn-primary" onclick="GF.WWF.qcSampleCreate()">${GF.t('qc_create')}</button>
         </div>
       </div>` : '';
     return head + zone + tabs + create + `
       <div class="panel ana-panel">
         <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
           <div class="ana-pt" style="margin:0">${AL('Samples', 'Примероци')}</div>
-          <input id="qsm-search" class="qms-search" placeholder="${GF.t('search')}" value="${GF.esc(st.q)}" oninput="GF.WWF.qcSampleFilter(this.value)">
+          <input id="qsm-search" class="qms-search" placeholder="${GF.t('qc_search')}" value="${GF.esc(st.q)}" oninput="GF.WWF.qcSampleFilter(this.value)">
           <select id="qsm-status" onchange="GF.WWF.qcSampleStatus(this.value)">
             <option value="">${AL('All statuses', 'Сите статуси')}</option>
             ${Object.keys(ST).map(s => `<option value="${s}" ${st.status === s ? 'selected' : ''}>${s}</option>`).join('')}

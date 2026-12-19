@@ -145,7 +145,7 @@ GF.render = {
     const unreadN = (GF.WWF && GF.WWF._notif && GF.WWF._notif.unread) || 0;
     const ops = [];
     if (GF.hasDeptHome && GF.hasDeptHome()) ops.push(['depthome', 'dept_home', 'home']);
-    ops.push(['mywork', 'my_week', 'check'], ['board', 'board', 'grid'],
+    ops.push(['board', 'board', 'grid'],
              ['timeline', 'timeline', 'timeline'], ['calendar', 'calendar', 'calendar']);
     const mgr = [['coord', 'coordination', 'at', coordPending], ['dash', 'dashboard', 'trend'], ['team', 'team', 'user']];
     // Workload and the Executive overview belong to the ANALYTICS module
@@ -156,7 +156,12 @@ GF.render = {
     const ana = [];
     if (GF.isExec && GF.isExec()) ana.push(['exec', 'exec_overview', 'layers']);
     if (GF.can('team')) ana.push(['workload', 'workload', 'clock']);   // a coordination tool — managers/execs only
-    const sys = [['inbox', 'inbox', 'bell', unreadN]];
+    // THE PRIMARY RAIL (docs/DESIGN-SYSTEMS-2026-12.md): Home, My work, Weekly report,
+    // Sign-off and Inbox show in every module. My work carries a red "N late" count.
+    const lateN = (GF.state.tasks || []).filter(t => !t.archived && t.owner === GF.state.user
+      && t.status !== 'done' && t.due && t.due < GF.facilityToday()).length;
+    const sys = [['mywork', 'my_week', 'check', lateN ? lateN + ' ' + AL('late', 'доцни') : 0],
+                 ['inbox', 'inbox', 'bell', unreadN]];
     const item = ([id, key, ic, badge]) => `
       <div class="nav-item ${id === GF.state.view ? 'active' : ''}" data-nav="${id}" onclick="GF.setView('${id}')">
         ${GF.icon(ic)}<span>${GF.t(key)}</span>${badge ? `<span class="nav-badge">${badge}</span>` : ''}

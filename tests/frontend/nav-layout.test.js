@@ -28,7 +28,7 @@ test('every key of every module is claimed by exactly one group, and no group cl
   const h = load();
   const w = h.window;
   const modules = w.GF.MODULES;
-  const sysKeys = w.GF.NAV_SYSTEM.keys;
+  const sysKeys = [...w.GF.NAV_SYSTEM.keys, ...w.GF.NAV_PRIMARY.keys]; // the primary rail claims its five keys in every module
 
   assert.ok(Array.isArray(modules) && modules.length > 0, 'GF.MODULES is a non-empty array');
 
@@ -123,7 +123,7 @@ test('layoutNav lays the QC rail out by task, in order, and leaves nothing under
   w.GF.state.module = 'qc';
   w.GF.layoutNav();
 
-  const groups = w.document.querySelectorAll('#nav .nav-group');
+  const groups = w.document.querySelectorAll('#nav .nav-group:not([data-group="primary"])');
   const groupLabels = Array.from(groups).map((g) => {
     const lbl = g.querySelector('.nav-group-label, .nav-label, label, .group-label, [class*="label"]');
     return lbl ? lbl.textContent.trim() : g.firstChild.textContent.trim();
@@ -131,14 +131,14 @@ test('layoutNav lays the QC rail out by task, in order, and leaves nothing under
 
   assert.deepEqual(groupLabels,
     ['Release & certificates', 'Samples & testing', 'Specifications',
-     'Traceability', 'System']);
+     'Traceability']);
 
   const items = w.document.querySelectorAll('#nav .nav-item[data-nav]');
   const itemKeys = Array.from(items).map((el) => el.getAttribute('data-nav'));
 
   assert.deepEqual(itemKeys,
-    ['qccoa', 'qcregister', 'qcsample', 'qcecoa', 'qclab', 'qcleaves',
-     'qcoos', 'qcspec', 'qcpotency', 'qcgenealogy', 'qccustody', 'inbox']);
+    ['inbox', 'qccoa', 'qcregister', 'qcsample', 'qcecoa', 'qclab', 'qcleaves',
+     'qcoos', 'qcspec', 'qcpotency', 'qcgenealogy', 'qccustody']);   // the primary rail comes first
 
   h.close();
 });
@@ -167,7 +167,7 @@ test('a floor label never sits over audit or biosecurity', async () => {
     w.GF.state.module = moduleId;
     w.GF.layoutNav();
 
-    const groups = w.document.querySelectorAll('#nav .nav-group');
+    const groups = w.document.querySelectorAll('#nav .nav-group:not([data-group="primary"])');
     const labels = Array.from(groups).map((g) => {
       const lbl = g.querySelector('.nav-group-label, .nav-label, label, .group-label, [class*="label"]');
       return lbl ? lbl.textContent.trim() : g.firstChild.textContent.trim();
@@ -248,13 +248,13 @@ test('an operator sees one short work group', async () => {
   w.GF.state.module = 'tasks';
   w.GF.layoutNav();
 
-  const groups = w.document.querySelectorAll('#nav .nav-group');
+  const groups = w.document.querySelectorAll('#nav .nav-group:not([data-group="primary"])');
   const labels = Array.from(groups).map((g) => {
     const lbl = g.querySelector('.nav-group-label, .nav-label, label, .group-label, [class*="label"]');
     return lbl ? lbl.textContent.trim() : g.firstChild.textContent.trim();
   });
 
-  assert.deepEqual(labels, ['Work', 'System'],
+  assert.deepEqual(labels, ['Work'],
     'operator sees exactly Work then System group labels');
 
   /* restore */
@@ -274,8 +274,8 @@ test('the group labels follow the language', () => {
   w.document.getElementById('nav').innerHTML = items.join('');
   w.GF.state.module = 'qc';
   w.GF.layoutNav();
-  const labels = [...w.document.querySelectorAll('#nav .nav-group')].map(e => e.textContent);
-  assert.deepEqual(labels, ['Ослободување и сертификати', 'Примероци и испитувања', 'Спецификации', 'Следливост', 'Систем']);
+  const labels = [...w.document.querySelectorAll('#nav .nav-group:not([data-group="primary"])')].map(e => e.textContent);
+  assert.deepEqual(labels, ['Ослободување и сертификати', 'Примероци и испитувања', 'Спецификации', 'Следливост']);
   assert.equal(w.GF.moduleById('qc').label(), 'Контрола на квалитет');
   h.close();
 });

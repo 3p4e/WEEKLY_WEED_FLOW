@@ -51,7 +51,7 @@
   border-top: 1px solid var(--k-ink); border-bottom: 1px solid var(--k-ink);
 }
 /* panels: paper sheets with a folded corner, settling in as they appear */
-:root[data-theme^="almanac"] :is(.panel, .card, .dash-card, .mw-panel, .reg-sec, .gf-tile) {
+:root[data-theme^="almanac"] :is(.panel, .card, .dash-card, .mw-panel, .reg-sec, .ana-tile, .kcard, .team-card, .fac-panel, .xr-sec, .tele-card, .exec-card, .gf-tile) {
   border-radius: 4px; border: 1px solid var(--k-line); background-color: var(--k-surface);
   box-shadow: 0 1px 0 var(--k-line-2), 0 8px 18px -14px rgba(60, 50, 20, .35);
   position: relative;
@@ -171,7 +171,7 @@
 :root[data-theme^="massweed"] .btn-ghost { border-color: transparent; background: transparent; color: var(--k-action-fg); }
 :root[data-theme^="massweed"] .btn:focus-visible { outline: 2px solid var(--k-action-hover); outline-offset: 3px; }
 /* panels: glass with cut corners, corner brackets and a light that follows the pointer; they tilt in 3D (motion.js) */
-:root[data-theme^="massweed"] :is(.panel, .card, .dash-card, .mw-panel, .reg-sec, .gf-tile, .modal, .sel-modal) {
+:root[data-theme^="massweed"] :is(.panel, .card, .dash-card, .mw-panel, .reg-sec, .ana-tile, .kcard, .team-card, .fac-panel, .xr-sec, .tele-card, .exec-card, .gf-tile, .modal, .sel-modal) {
   border-radius: 0; border: 0; background: color-mix(in srgb, var(--k-surface) 82%, transparent);
   backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--k-line), var(--k-shadow-2); position: relative;
   clip-path: polygon(var(--ds-cut) 0, 100% 0, 100% calc(100% - var(--ds-cut)), calc(100% - var(--ds-cut)) 100%, 0 100%, 0 var(--ds-cut));
@@ -302,7 +302,7 @@
 :root[data-theme^="greenhouse"] .view-title { font-family: 'Unbounded', var(--k-font-head); font-weight: 600; letter-spacing: -.02em; display: inline-block;
   background: linear-gradient(transparent 62%, rgba(var(--k-action-rgb), .22) 62%, rgba(var(--k-action-rgb), .22) 92%, transparent 92%); padding: 0 4px; }
 /* panels: soft cushions with a big radius, no border, a drop shadow, lifting on hover */
-:root[data-theme^="greenhouse"] :is(.panel, .card, .dash-card, .mw-panel, .reg-sec, .gf-tile) {
+:root[data-theme^="greenhouse"] :is(.panel, .card, .dash-card, .mw-panel, .reg-sec, .ana-tile, .kcard, .team-card, .fac-panel, .xr-sec, .tele-card, .exec-card, .gf-tile) {
   border: 0; border-radius: 24px; background: var(--k-surface);
   box-shadow: 0 1px 2px rgba(23, 33, 20, .06), 0 12px 32px -14px rgba(23, 33, 20, .28);
   transition: transform 300ms var(--ds-spring), box-shadow 300ms ease;
@@ -375,3 +375,22 @@
   .ds-tilt { transform: none !important; }
   :root .btn, :root .nav-item, :root .gf-tile { transition-property: color, background-color, box-shadow !important; }
 }
+
+/* ═════════════ THE PRIMARY RAIL: five places, then the module's own areas ═════════════ */
+.nav-module { margin: 14px 14px 2px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 11px; font-weight: 700; color: var(--ink-3); }
+.nav-group[data-group="primary"] { display: none; }               /* the five need no label; the module name follows them */
+.nav-item[data-nav="mywork"] .nav-badge { background: var(--red); color: #fff; }
+:root[data-theme^="almanac"] .nav-module { font-family: var(--k-font-head); font-variant: small-caps; text-transform: lowercase; font-size: 14px; letter-spacing: .06em;
+  border-top: 3px double var(--k-ink); }
+:root[data-theme^="massweed"] .nav-module { font-family: var(--k-font-num); font-size: 9.5px; letter-spacing: .24em; text-transform: uppercase; color: var(--k-action);
+  border-top: 0; background: linear-gradient(90deg, var(--k-action), transparent) top left / 100% 1px no-repeat; }
+:root[data-theme^="massweed"] .nav-module::before { content: "// "; opacity: .6; }
+:root[data-theme^="greenhouse"] .nav-module { border-top: 0; display: inline-block; margin-left: 18px; padding: 4px 12px; border-radius: 999px;
+  background: var(--k-action-soft); color: var(--k-action-fg); font-size: 11.5px; }
+:root[data-theme^="greenhouse"] .nav-item[data-nav="mywork"] .nav-badge { border-radius: 999px; animation: ds-gh-pop 360ms var(--ds-spring) both; }
+:root[data-theme^="massweed"] .nav-item[data-nav="mywork"] .nav-badge { box-shadow: 0 0 10px rgba(255, 90, 95, .6); }
+
+/* QC and other module panels: their titles take each system's heading style */
+:root[data-theme^="almanac"] .ana-pt { font-family: var(--k-font-head); font-size: 17px; font-weight: 600; padding-bottom: 6px; border-bottom: 1px solid var(--k-line); }
+:root[data-theme^="massweed"] .ana-pt { font-family: var(--k-font-head); font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--k-action-fg); }
+:root[data-theme^="greenhouse"] .ana-pt { font-family: 'Unbounded', var(--k-font-head); font-size: 15px; font-weight: 600; }

@@ -487,7 +487,7 @@
       <div class="panel ana-panel">
         <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
           <div class="ana-pt" style="margin:0">${AL('Products by cultivar', 'Производи по сорта')}</div>
-          <input id="qcp-search" class="qms-search" placeholder="${GF.t('search')}" value="${GF.esc(st.q)}">
+          <input id="qcp-search" class="qms-search" placeholder="${GF.t('qc_search')}" value="${GF.esc(st.q)}">
           <select id="qcp-cultivar"><option value="">${AL('All cultivars', 'Сите сорти')}</option>${cvOpts}</select>
           <select id="qcp-status">
             <option value="">${AL('All statuses', 'Сите статуси')}</option>

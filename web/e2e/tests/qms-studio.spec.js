@@ -24,9 +24,11 @@ test.beforeAll(() => {
 test('QC module: rail grouped by task, the QMS builder is hidden', async ({ page }) => {
   await login(page, creds.username, creds.password);
   await gotoModule(page, 'qc');
-  const groups = await page.locator('#nav .nav-group').allInnerTexts();
+  // the primary rail (your week) comes first in every module, then QC's own groups (2026-12-19)
+  const groups = await page.locator('#nav .nav-group:not([data-group="primary"])').allInnerTexts();
   expect(groups.map((g) => g.trim().toLowerCase())).toEqual(
-    ['release & certificates', 'samples & testing', 'specifications', 'traceability', 'system']);
+    ['release & certificates', 'samples & testing', 'specifications', 'traceability']);
+  for (const k of ['myday', 'mywork', 'registers', 'signoffs', 'inbox']) await expect(page.locator(`#nav [data-nav="${k}"]`)).toHaveCount(1);
   await expect(page.locator('.nav-group', { hasText: 'QMS Studio' })).toHaveCount(0);
   await expect(page.locator('[data-nav="qmsstudio"]')).toHaveCount(0);
   for (const k of ['qccoa', 'qcsample', 'qcspec', 'qcgenealogy']) await expect(page.locator(`[data-nav="${k}"]`)).toBeVisible();

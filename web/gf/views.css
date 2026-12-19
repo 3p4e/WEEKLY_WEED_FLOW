@@ -506,7 +506,7 @@
 .ana-grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:12px; }
 .ana-panel { padding:14px 16px; }
 .ana-pt { font-size:13px; font-weight:600; color:var(--ink-2); margin-bottom:10px; }
-.ana-panel svg { width:100%; height:auto; display:block; }
+.ana-panel svg:not(.icon) { width:100%; height:auto; display:block; }   /* charts only; icons keep their size */
 .ana-grid { stroke:var(--line); stroke-width:1; }
 .ana-tick { font-size:9px; fill:var(--ink-3); font-family:inherit; }
 .ana-cap { font-size:10px; fill:var(--ink-2); font-weight:600; font-family:inherit; }

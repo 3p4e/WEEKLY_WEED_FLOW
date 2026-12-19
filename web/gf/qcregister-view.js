@@ -68,7 +68,7 @@
   const regTable = () => {
     const st = GF.WWF._qcreg;
     const rows = st.rows || [];
-    if (!rows.length) return `<div class="ana-note">${GF.t('no_tasks')}</div>`;
+    if (!rows.length) return `<div class="ana-note">${GF.t('qc_none')}</div>`;
     const tr = rows.map(r => `
       <tr>
         <td class="mono">${GF.esc(r.coa_number)}</td>

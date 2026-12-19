@@ -431,7 +431,7 @@
     const q = st.q.trim().toLowerCase();
     if (st.tab === 'sfr') {
       const rows = (st.sfr || []).filter(r => !q || (r.sfr_number || '').toLowerCase().includes(q) || (r.sampling_location || '').toLowerCase().includes(q));
-      if (!rows.length) return `<div class="ana-note">${GF.t('no_tasks')}</div>`;
+      if (!rows.length) return `<div class="ana-note">${GF.t('qc_none')}</div>`;
       return rows.map(r => `<div class="qms-row ${st.sel === r.id ? 'on' : ''}" onclick="GF.WWF.qcCusPick('${r.id}')">
         <span class="mono qms-code">${GF.esc(r.sfr_number)}</span>
         <span class="qms-title">${GF.esc(r.sampling_location)} <span class="ana-note">→ ${GF.esc(r.destination_facility)}</span></span>
@@ -440,7 +440,7 @@
           : `<div class="qms-detail"><div class="mw-skel" style="height:60px"></div></div>`)) : ''}`).join('');
     }
     const rows = (st.rqs || []).filter(r => !q || (r.rqs_number || '').toLowerCase().includes(q) || (r.material_code || '').toLowerCase().includes(q));
-    if (!rows.length) return `<div class="ana-note">${GF.t('no_tasks')}</div>`;
+    if (!rows.length) return `<div class="ana-note">${GF.t('qc_none')}</div>`;
     return rows.map(r => `<div class="qms-row ${st.sel === r.id ? 'on' : ''}" onclick="GF.WWF.qcCusPick('${r.id}')">
       <span class="mono qms-code">${GF.esc(r.rqs_number)}</span>
       <span class="qms-title">${GF.esc(r.material_code)} <span class="ana-note">${GF.esc(r.originating_department)}</span></span>
@@ -476,7 +476,7 @@
           ${fld('qcu-coords', AL('GPS (lat,long)', 'ГПС'))}${fld('qcu-barrels', AL('Barrels (comma-sep)', 'Буриња (запирки)'))}
           <input id="qcu-nc" type="number" min="0" placeholder="${AL('№ containers', 'Бр. контејнери')}">
           ${fld('qcu-equip', AL('Sampling equipment', 'Опрема за земање мостри'))}
-          <button class="btn btn-sm btn-primary" ${rqsReg.length ? '' : 'disabled'} onclick="GF.WWF.qcSfrCreate()">${GF.t('create_task') || 'Create'}</button>
+          <button class="btn btn-sm btn-primary" ${rqsReg.length ? '' : 'disabled'} onclick="GF.WWF.qcSfrCreate()">${GF.t('qc_create')}</button>
         </div></div>` : `
       <div class="panel ana-panel" style="margin-bottom:12px"><div class="ana-pt" style="margin-bottom:8px">${AL('New sampling request', 'Ново барање за мостри')}</div>
         <div class="qcs-form">
@@ -489,13 +489,13 @@
           ${fld('qcu-priority_justification', AL('Urgency justification', 'Оправдување за итност'))}${fld('qcu-assigned_sp_type', AL('SP type (SP_01..)', 'СП тип'))}
           <select id="qcu-required_tests" multiple size="4" title="${AL('Ctrl/Cmd-click to pick multiple tests', 'Ctrl/Cmd-клик за повеќе тестови')}">${RQS_TESTS.map(t => `<option value="${t}">${t}</option>`).join('')}</select>
           <label class="ana-note" style="display:flex;align-items:center;gap:6px"><input id="qcu-release_related" type="checkbox">${AL('Release-related (QP registers)', 'Поврзано со ослободување (QP регистрира)')}</label>
-          <button class="btn btn-sm btn-primary" onclick="GF.WWF.qcRqsCreate()">${GF.t('create_task') || 'Create'}</button>
+          <button class="btn btn-sm btn-primary" onclick="GF.WWF.qcRqsCreate()">${GF.t('qc_create')}</button>
         </div></div>`) : '';
     const statuses = st.tab === 'sfr' ? Object.keys(SFR_ST) : Object.keys(RQS_ST);
     return head + zone + tabs + create + `<div class="panel ana-panel">
       <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
         <div class="ana-pt" style="margin:0">${st.tab === 'sfr' ? AL('Field records', 'Теренски записи') : AL('Sampling requests', 'Барања за мостри')}</div>
-        <input id="qcu-search" class="qms-search" placeholder="${GF.t('search')}" value="${GF.esc(st.q)}" oninput="GF.WWF.qcCusFilter(this.value)">
+        <input id="qcu-search" class="qms-search" placeholder="${GF.t('qc_search')}" value="${GF.esc(st.q)}" oninput="GF.WWF.qcCusFilter(this.value)">
         <select id="qcu-status" onchange="GF.WWF.qcCusStatus(this.value)"><option value="">${AL('All statuses', 'Сите статуси')}</option>${statuses.map(s => `<option value="${s}" ${st.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
       </div>
       <div class="qms-list">${listRows()}</div></div>`;

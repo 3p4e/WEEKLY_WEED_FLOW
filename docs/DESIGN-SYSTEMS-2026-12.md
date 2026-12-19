@@ -166,3 +166,15 @@ Order of work:
   - Real-browser e2e tests: 21 pass, plus 2 skipped. One of the skips is the mascot test, now marked skip with the reason.
   - Screenshots of My Day and the registers in all five themes looked right.
 - **Skills:** a search for new designer skills to add found nothing. I used the motion rules of the design-engineering skill that was already installed.
+
+### Built 2026-12-19: the rail and the QC screens
+
+- **Rail.** Five places now show first in every module: My Day, My work (with a red "N late" count), Registers, Sign-off and Inbox. Below them sit the module's own areas under its name, drawn in each system's style: a double rule and small capitals in Almanac, a `// QUALITY CONTROL` line in Mass Weed, a tinted pill in Greenhouse. Code: `GF.NAV_PRIMARY` and `GF.keyVisibleNow` in `modules.js`, and the My work item in `render.js`. The tests now expect this order.
+- **QC screens:**
+  - **Giant graphic:** the huge shape on every QC form was the calendar icon of the date-picker button. An old rule (`.ana-panel svg`) stretched every picture in those panels to full width; it now applies to charts only.
+  - **Wording:** the QC screens no longer use task wording. They now say "Create", "Nothing recorded yet." and "Search…", in English and Macedonian.
+  - **Styling:** QC panel titles and the other card types (analytics, floor, team, executive) now follow each system's style.
+- **Checks:**
+  - Frontend tests: 837 pass.
+  - Real-browser e2e tests: all pass (the QC rail test was updated for the new order).
+  - Screenshots of QC certificates, samples, OOS and specifications looked right in all three systems.

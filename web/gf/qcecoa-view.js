@@ -616,7 +616,7 @@
       || (d.doc_number || '').toLowerCase().includes(q)
       || (d.batch_id || '').toLowerCase().includes(q)
       || (d.source_institution || '').toLowerCase().includes(q));
-    if (!rows.length) return `<div class="ana-note">${GF.t('no_tasks')}</div>`;
+    if (!rows.length) return `<div class="ana-note">${GF.t('qc_none')}</div>`;
     return rows.map(d => `
       <div class="qms-row ${st.sel === d.id ? 'on' : ''}" onclick="GF.WWF.qcEcoaPick('${d.id}')">
         <span class="mono qms-code">${GF.esc(d.doc_number)}</span>
@@ -683,14 +683,14 @@
           <select id="qec-spec"><option value="">${AL('Specification…', 'Спецификација…')}</option>${(st.specs || []).map(s => `<option value="${s.id}">${GF.esc(s.spec_id + ' · ' + (s.material_code || ''))}</option>`).join('')}</select>
           <input id="qec-mat" placeholder="${AL('Material (optional)', 'Материјал (опц.)')}">
           ${GF.dateField('qec-rd', { placeholder: AL('Report date', 'Датум на извештај') })}
-          <button class="btn btn-sm btn-primary" onclick="GF.WWF.qcEcoaCreate()">${GF.t('create_task') || 'Create'}</button>
+          <button class="btn btn-sm btn-primary" onclick="GF.WWF.qcEcoaCreate()">${GF.t('qc_create')}</button>
         </div>
       </div>` : '';
     return head + zone + tabs + create + `
       <div class="panel ana-panel">
         <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
           <div class="ana-pt" style="margin:0">${AL('Documents', 'Документи')}</div>
-          <input id="qec-search" class="qms-search" placeholder="${GF.t('search')}" value="${GF.esc(st.q)}" oninput="GF.WWF.qcEcoaFilter(this.value)">
+          <input id="qec-search" class="qms-search" placeholder="${GF.t('qc_search')}" value="${GF.esc(st.q)}" oninput="GF.WWF.qcEcoaFilter(this.value)">
           <select id="qec-status" onchange="GF.WWF.qcEcoaStatus(this.value)">
             <option value="">${AL('All statuses', 'Сите статуси')}</option>
             ${Object.keys(DST).map(s => `<option value="${s}" ${st.status === s ? 'selected' : ''}>${s}</option>`).join('')}
