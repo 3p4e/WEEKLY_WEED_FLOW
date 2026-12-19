@@ -256,3 +256,13 @@ Two kinds of part had been styled only in the retired `mass-weed.css`, so they a
 - **Small range and filter tabs (`.ntf-tab`)**, such as Analytics' 4 / 8 / 12 weeks.
 
 Both now have a base style and each system's own look.
+
+### Checked 2026-12-19: inbox, genealogy, decontamination and destruction with data
+
+Seed, through the real API:
+- **Inbox:** two tasks assigned to the test user, each with a comment, giving four notifications.
+- **Genealogy:** a batch family tree from cultivation through harvest and processing to packaging, plus a blend.
+- **Decontamination:** one cycle two steps in, and one at the swab gate with its bleach reading and a swab sent to the lab.
+- **Destruction:** two waste manifests, one sealed with two lines and a draft.
+
+All four screens render correctly with data in all three systems. One bug turned up: in Mass Weed the selected tab (for example "Inbox (4)") was dark text on a dark ground, because the Mass Weed tab rule hid the selected colour. Fixed.

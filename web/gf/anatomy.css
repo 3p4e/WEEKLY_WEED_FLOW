@@ -535,6 +535,6 @@
 :root[data-theme^="almanac"] .ntf-tab.on { background: transparent; color: var(--k-ink); border-bottom-color: var(--k-ink); }
 :root[data-theme^="massweed"] .ntf-tab { border-radius: 0; font-family: var(--k-font-head); text-transform: uppercase; letter-spacing: .1em;
   clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); padding: 0 16px; background: rgba(var(--k-action-rgb), .06); }
-:root[data-theme^="massweed"] .ntf-tab.on { color: var(--k-on-action); box-shadow: 0 0 14px rgba(var(--k-action-rgb), .5); }
+:root[data-theme^="massweed"] .ntf-tab.on { background: var(--k-action); color: var(--k-on-action); box-shadow: 0 0 14px rgba(var(--k-action-rgb), .5); }
 :root[data-theme^="greenhouse"] .ntf-tab { border-radius: 999px; border: 0; background: var(--k-surface-2); }
 :root[data-theme^="greenhouse"] .ntf-tab.on { background: var(--k-action); color: var(--k-on-action); box-shadow: 0 3px 0 var(--k-action-hover); }
