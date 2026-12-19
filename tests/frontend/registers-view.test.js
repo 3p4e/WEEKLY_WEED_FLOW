@@ -160,12 +160,15 @@ test('a section linked to a system record: mirrored rows are read-only, typed ro
     { id: 'm1', source: 'system', data: { batch: 'P050099' } },
     { id: 't1', source: 'app', data: { batch: 'TYPED-1' } }] });
   GF.WWF._reg.data = { locked: false, period: '2026-W51', sections: [sec],
-                       links: { dev: 'Контрола на квалитет → OOS истраги | Quality Control → OOS investigations' } };
+                       links: { dev: { owner: 'Контрола на квалитет → OOS истраги | Quality Control → OOS investigations',
+                                       fields: ['batch', 'verdict'] } } };
   const html = GF.views.registers();
   assert.match(html, /data-reg-link="dev"/);
   assert.match(html, /Quality Control → OOS investigations/);
   assert.match(html, /data-reg-system="1"/);
-  assert.doesNotMatch(html, /data-reg-row="m1"/, 'no input and no delete for the mirrored row');
+  // the record's fields are text; the field the module does not hold stays an input
+  assert.doesNotMatch(html, /data-reg-row="m1" data-reg-sec="s1" data-reg-k="batch"/);
+  assert.match(html, /data-reg-row="m1" data-reg-sec="s1" data-reg-k="sdate"/);
   assert.doesNotMatch(html, /regDelete\('m1'\)/);
   assert.match(html, /data-reg-row="t1"/);
   assert.match(html, /regDelete\('t1'\)/);

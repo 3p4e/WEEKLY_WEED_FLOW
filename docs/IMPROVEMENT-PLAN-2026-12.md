@@ -128,17 +128,23 @@ and audits exist only in the QA register, so there is nothing to reconcile there
 | Register section | Module that also holds it | Owner | State |
 |---|---|---|---|
 | Cultivation · Harvest | `harvests` (Cultivation → Harvest) | module | **linked** |
-| Cultivation · IPM | `ipm_applications` | module | **linked** (the product lot is not recorded by the module and stays empty) |
+| Cultivation · IPM | `ipm_applications` | module | **linked**; the product lot is the department's |
+| Cultivation · Plant movements | `plant_phase_events` (create, move, cull, destroy) | module | **linked**; the room a move came from is the department's |
+| Fertigation · EC/pH log | `irrigation_events` | module | **linked**; targets, time of day and alarm are the department's |
+| Production · Drying and curing | `harvests` (every lot drying in the week) | module | **linked**; conditions and loss on drying are the department's |
+| QC · Samples and tests | `qc_results` on certificates that are not voided | module | **linked**; the strain is the department's |
 | QC · Deviations and OOS | `qc_oos_records` | module, for OOS / OOT | **linked**; a plain deviation is still typed in the register |
-| QC · Certificates issued | `qc_coq` (approved) | module | **linked** (not yet covered by a test — see below) |
-| QC · Samples and tests | `qc_samples`, `qc_results` | module | to do |
-| QP · Batch certification | `qc_certificates` | module | to do |
-| Cultivation · Plants | `plant_batches`, `plant_phase_events` | module | to do |
-| Fertigation · EC/pH log, tanks | `irrigation_events` | module | to do |
-| Production · Drying | `harvests` (dry weights) | module | to do |
-| Production · Cleaning | `decon_*`, `corridor_cleanings` | module | to do |
+| QC · Certificates issued | `qc_coq` (approved) | module | **linked** |
+| QP · Batch certification | none — `certificates.py` states the Annex 16 release decision is separate from the certificates | register | **not linked, on purpose**: the register is the record of the QP's decision |
+| Production · Cleaning and line clearance | none — decontamination cycles and corridor cleanings record a different thing | register | **not linked, on purpose** |
+| Fertigation · Recipes, stock tanks | none | register | nothing to do |
 | QA · Deviations, CAPA, change control, audits | none | register | nothing to do |
 | Warehouse, Procurement, Maintenance registers | none | register | nothing to do |
+
+Two of the six sections first listed as "to do" turned out not to be
+duplicates when their modules were read, and are left as registers. If a line
+clearance or a QP release record should live in a module, that is new
+functionality and an owner decision, not a link.
 
 **Owner decision still open:** whether a plain (non-OOS) deviation should get a
 module of its own or stay a register row. Until decided it stays a register row.
@@ -149,8 +155,11 @@ module of its own or stay a register row. Until decided it stays a register row.
   per owning record of the week, found again by `row_ref = sys:<kind>:<id>`, with
   `source = 'system'` (tasks migration 0079). `GET /registers/links` lists the
   linked sections; the register page gets them in `links`.
-- A mirrored row is read-only in the register: edit and delete answer 409, and the
-  assistant refuses it too. It is corrected where the record lives.
+- On a mirrored row the module owns the fields it supplies (`FIELDS` in
+  `linked.py`): a change to them in the register is not taken, and the row cannot
+  be deleted there (409). The fields the module does not record stay the
+  department's to fill on that row and survive every refresh. The assistant
+  leaves mirrored rows alone.
 - Rows typed by hand or imported from a workbook file are not touched, so a
   department that has not moved its entry to the module loses nothing.
 - A record that leaves the week takes its mirrored row with it. A second refresh
@@ -160,31 +169,32 @@ module of its own or stay a register row. Until decided it stays a register row.
   week's open rows" skips mirrored rows.
 - A locked week refuses the refresh: it is the submitted record.
 - In the interface a linked section shows "Refresh from the system", names the
-  owning module, and marks mirrored rows ⛓.
+  owning module, and marks mirrored rows ⛓; the record's fields are text, the
+  department's fields stay inputs.
 
 ### Checks
 
-- `backend/tests/test_linked.py` (2 tests): harvest, IPM and OOS end to end,
-  read-only, idempotent, correction follows, removal, the typed row stays, the
-  carry skips. **Certificates issued has no test yet** — creating an approved CoQ
-  needs a specification, results and two signatures; the query is simple, but it
-  is unproven until a test exists.
-- 53 backend tests across registers, assistant, plans, workbook import, sign-off
+- `backend/tests/test_linked.py` (3 tests) covers all eight links end to end:
+  read from the module, the record's fields not changeable, the department's
+  fields kept across a refresh, idempotent, correction follows, removal, typed
+  rows stay, the carry skips, a voided certificate's results leave.
+- 44 backend tests across linked, registers, assistant, plans, workbook import
   and the executive loop pass; 827 frontend tests pass; `schema.tasks.sql` equals
   the migrations.
-- Not run for this change: the full backend suite and the real-browser suite.
-- Second-opinion review by `qwen/qwen4-35b-a3b`. One finding kept as designed: a
-  row that already carries a `sys:` reference but another source is taken over by
-  the refresh — such a row can only be an old carried copy of a mirrored row.
-  Its other findings it withdrew itself (the refresh runs inside the one
-  transaction `rls()` opens; the period is validated before the window is
-  computed).
+- Not run locally for this change: the full backend suite and the real-browser
+  suite (CI runs both).
+- Second-opinion reviews by `qwen/qwen4-35b-a3b`, two rounds. Kept as designed,
+  with the reason: (1) a row that already carries a `sys:` reference but another
+  source is taken over by the refresh — it can only be an old carried copy;
+  (2) an edit replaces the whole row's data — that is the existing contract of
+  `PATCH /registers/rows/{id}` for every row, and the page always sends the whole
+  row.
 
 ### Next in stage 2
 
-1. A test for Certificates issued.
-2. Link the remaining six sections of the table, one department at a time.
-3. Refresh automatically when a register week is opened, so nobody has to press
+1. Refresh automatically when a register week is opened, so nobody has to press
    the button; the button stays for a forced refresh.
-4. Once a department works from the module only, hide "Add row" on its linked
+2. Once a department works from the module only, hide "Add row" on its linked
    sections.
+3. The gaps of step 7: the two staff sign-off lines, the room maps, test accounts
+   for all nine departments.

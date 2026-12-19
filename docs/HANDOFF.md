@@ -12,10 +12,10 @@ system loses: check GitHub and the host before acting on it.
   one product, the six-stage plan, and the ownership map of stage 2.
 - **Owner instruction, 2026-12-19: do not restore the production containers now.**
   Stage 1 of the plan is on hold. Production still has no WWF containers.
-- Stage 2 (one source of truth) is started: four register sections are filled
-  from the module that owns the record (`backend/app/api/linked.py`, tasks
-  migration **0079**). Six more are listed in the plan, and Certificates issued
-  still needs a test.
+- Stage 2 (one source of truth): eight register sections are filled from the
+  module that owns the record (`backend/app/api/linked.py`, tasks migration
+  **0079**). QP batch certification and Production line clearance are left as
+  registers on purpose — no module holds those records. PR #60.
 
 ## What happened on 2026-12-17
 

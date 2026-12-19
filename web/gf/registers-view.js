@@ -213,8 +213,10 @@ function sectionHtml(sec, ro) {
     `<datalist id="reg-list-${sec.id}-${GF.esc(f.k)}">${f.list.map(o => `<option value="${GF.esc(o)}">`).join('')}</datalist>`).join('');
   const ths = fields.map(f => `<th style="text-align:left;font-size:11px;font-weight:600;color:var(--ink-2);padding:4px 6px;vertical-align:bottom">
       ${GF.esc(bi(f.t))}${f.decision ? ` <span title="${AL('A person decides this; the assistant never fills it', 'Ова го одлучува човек; асистентот никогаш не го пополнува')}">⚖</span>` : ''}</th>`).join('');
-  // a row that mirrors a system record (source 'system') is read here and corrected where it lives
-  const trs = sec.rows.map(r => `<tr${r.source === 'system' ? ' data-reg-system="1"' : ''}>${fields.map(f => cell(sec, r, f, ro || r.source === 'system')).join('')}
+  // On a row that mirrors a system record (source 'system') the record's fields are read here and
+  // corrected where the record lives; the fields the module does not hold stay the department's.
+  const own = ((((st.data || {}).links || {})[sec.key]) || {}).fields || [];
+  const trs = sec.rows.map(r => `<tr${r.source === 'system' ? ' data-reg-system="1"' : ''}>${fields.map(f => cell(sec, r, f, ro || (r.source === 'system' && own.includes(f.k)))).join('')}
       ${ro ? '' : r.source === 'system' ? `<td style="vertical-align:top;font-size:11px;color:var(--ink-3);white-space:nowrap" title="${AL('From the system record — correct it there', 'Од записот во системот — исправете го таму')}">⛓</td>` : `<td style="vertical-align:top"><button class="btn btn-sm" title="${AL('Delete row', 'Избриши ред')}" onclick="GF.WWF.regDelete('${r.id}')">✕</button></td>`}</tr>`).join('');
   return `<div class="reg-sec" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface)">
     ${title}${help}${lists}
@@ -263,7 +265,7 @@ GF.views.registers = function () {
     const owner = st.mode === 'weekly' && (d.links || {})[sec.key];
     if (owner) x += `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px">
         ${ro ? '' : `<button class="btn btn-sm" data-reg-link="${GF.esc(sec.key)}" onclick="GF.WWF.regFillSystem('${GF.esc(sec.key)}')">⟳ ${AL('Refresh from the system', 'Освежи од системот')}</button>`}
-        <span style="font-size:11.5px;color:var(--ink-3)">${AL('Recorded in', 'Се евидентира во')} ${GF.esc(bi(owner))}. ${AL('Rows marked ⛓ come from there and are not typed again.', 'Редовите означени со ⛓ доаѓаат од таму и не се внесуваат повторно.')}</span></div>`;
+        <span style="font-size:11.5px;color:var(--ink-3)">${AL('Recorded in', 'Се евидентира во')} ${GF.esc(bi(owner.owner))}. ${AL('Rows marked ⛓ come from there; only the fields it does not record are filled here.', 'Редовите означени со ⛓ доаѓаат од таму; тука се пополнуваат само полињата што таму не се евидентираат.')}</span></div>`;
     if (GF.WWF.planFillButton) x += GF.WWF.planFillButton(def.fill);   // the plan's rooms, build and harvests
     if (def.fill === 'workload') x += `<button class="btn btn-sm" style="margin-top:6px" onclick="GF.WWF.regFill('workload')">⤓ ${AL(`Fill ${st.year} from the year's data`, `Пополни ${st.year} од податоците за годината`)}</button>`;
     if (st.mode === 'plan' && sec.key === 'directions') x += `<button class="btn btn-sm" style="margin-top:6px" onclick="GF.WWF.regLoadDirections()">⬇ ${AL('Load the directions and decisions from management', 'Вчитај ги насоките и одлуките од управата')}</button>`;

@@ -523,10 +523,18 @@ async def _writable_section(c, actor: dict, section_id: str):
 
 
 def _refuse_mirrored(row) -> None:
-    """A row that mirrors a record of another module (app/api/linked.py) is
-    corrected where the record lives, not in the register."""
+    """A row that mirrors a record of another module (app/api/linked.py)
+    leaves the register only when its record leaves the week."""
     if row["source"] == "system":
         raise HTTPException(409, "This row comes from the system record — correct it there, then refresh")
+
+
+def _record_fields(row) -> tuple[str, ...]:
+    """On a mirrored row, the fields its record supplies: not changed here."""
+    if row["source"] != "system":
+        return ()
+    from app.api.linked import owned_fields      # linked imports this module
+    return owned_fields(row["row_ref"])
 
 
 async def _refuse_locked(c, section, period: str) -> None:
@@ -572,18 +580,21 @@ async def update_row(row_id: str, body: RowPatch, actor: dict = Depends(require_
     async with rls(actor) as c:
         r, s = await _row_and_section(c, actor, row_id)
         await _refuse_locked(c, s, r["period_key"])
-        _refuse_mirrored(r)
-        data = validate_row(s, body.data) if body.data is not None else r["data"]
-        # system fields keep their value: a row's number and carry origin are not edited
-        for k in system_fields(s):
+        rec = _record_fields(r)
+        # the record's values came from the module as they are; only what the person may type is checked
+        data = (validate_row(s, {k: v for k, v in body.data.items() if k not in rec})
+                if body.data is not None else dict(r["data"] or {}))
+        # system fields keep their value: a row's number and carry origin are not edited,
+        # nor what a mirrored row takes from its record
+        for k in system_fields(s) + rec:
             if k in (r["data"] or {}):
                 data[k] = r["data"][k]
             else:
                 data.pop(k, None)
         row = await c.fetchrow(
-            "UPDATE register_rows SET data=$2, position=COALESCE($3, position), source='app',"
+            "UPDATE register_rows SET data=$2, position=COALESCE($3, position), source=$5,"
             " updated_by=$4, updated_at=now() WHERE id=$1 RETURNING *",
-            r["id"], data, body.position, actor["id"])
+            r["id"], data, body.position, actor["id"], "system" if r["source"] == "system" else "app")
     return _row_out(row)
 
 
