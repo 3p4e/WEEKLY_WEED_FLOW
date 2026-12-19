@@ -581,10 +581,30 @@ GF.syncThemeBtn = () => {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#060F0B';
 };
+// Department colours per design system (2026-12-19, docs/DESIGN-SYSTEMS-2026-12.md).
+// Thirty-odd views read GF.DEPTS[i].color directly; the fixed neon set was drawn
+// for the old dark HUD and is faint on paper. On every theme change each
+// department takes its system's colour; the original stays in .color0.
+GF.DEPT_PALETTES = {
+  'almanac':         ['#1B6B4A','#4E7A2A','#9A6A12','#1F6F78','#2D5F8A','#5B4A9E','#A3431F','#28608F','#9C2F55','#4C5866','#6B5E3E'],
+  'almanac-dark':    ['#7FD6A8','#B5D98A','#E6B167','#7CCFD6','#93BCF2','#B3A6EE','#F2A07F','#8EC2E8','#F29AB8','#A9B4BF','#CDBF97'],
+  'massweed-dark':   ['#4FE0A0','#8BE36A','#F2B33D','#2FD9D9','#5EC8F0','#B79BFF','#FF8A5B','#4FA8FF','#FF6FA8','#8FA8BE','#C6B58A'],
+  'massweed-light':  ['#0F7A50','#3F7A12','#8A5600','#0A6F78','#0A6F9C','#5A3FB8','#B4461A','#1F5FA8','#B0275E','#45607A','#6B5A30'],
+  'greenhouse':      ['#2E8B3A','#5A8E1F','#A86A00','#00796B','#1F6FB0','#7A4FD0','#C0501A','#0E7398','#B8336B','#5F6F5A','#7A6A4F'],
+  'greenhouse-dark': ['#8EE08E','#C2EE98','#F2B95C','#6FE0CF','#8EC2FF','#C8A8FF','#FF9E6B','#7FD0F0','#FF8EB8','#B4C2AC','#D6C49A'],
+};
+GF.applyDeptPalette = (themeId) => {
+  const pal = GF.DEPT_PALETTES[themeId];
+  (GF.DEPTS || []).forEach((d, i) => {
+    if (!d.color0) d.color0 = d.color;
+    d.color = pal ? pal[i % pal.length] : d.color0;
+  });
+};
 GF.setTheme = (name, opts) => {
   name = GF.healTheme(name);   // exclusive Mass Weed: retired/unknown ids heal to the identity
   const root = document.documentElement;
   root.dataset.theme = name;
+  GF.applyDeptPalette(name);
   // Both surviving themes are core (define their own derived tokens); the
   // carbon marker is never set now that the carbon skins are retired.
   root.removeAttribute('data-skin-carbon');
@@ -758,3 +778,6 @@ GF.toast = (msg, type = 'info') => {
   c.appendChild(el);
   setTimeout(() => { el.style.transition = 'opacity .3s,transform .3s'; el.style.opacity = '0'; el.style.transform = 'translateX(30px)'; setTimeout(() => el.remove(), 300); }, 3000);
 };
+
+// The boot script sets <html data-theme> before this file runs; give the departments that system's colours.
+GF.applyDeptPalette(GF.healTheme(document.documentElement.dataset.theme));

@@ -72,7 +72,7 @@ GF.WWF.soPanel = (docId) => {
            <div style="color:var(--ink-3)">${AL('These are warnings; they do not block the submission.', 'Ова се предупредувања; не го спречуваат поднесувањето.')}</div></div>` : '';
     const note = f.step === 'prepared'
       ? `<div style="font-size:12px;color:var(--ink-2)">${AL('Signing as prepared submits this week\'s report and locks it, with its registers.', 'Потпишувањето како „Подготвено“ го поднесува извештајот за неделата и го заклучува, заедно со регистрите.')}</div>` : '';
-    form = `<div style="margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2)">
+    form = `<div class="gf-presign">
       <div style="font-size:12.5px;font-weight:700;margin-bottom:4px">“${GF.esc(bi((s.statements || {})[f.step] || ''))}”</div>
       ${note}${checks}
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">

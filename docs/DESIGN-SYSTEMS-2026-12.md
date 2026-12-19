@@ -202,3 +202,16 @@ Order of work:
   - a "before you sign" summary on the sign-off screen (the test data has nothing waiting for a signature, so it is not drawn yet);
   - chart and department colours per system;
   - a style pass over the remaining module screens (floor, audit, analytics).
+
+### Built 2026-12-19: department and chart colours, sign-off box, module check
+
+- **Department colours per system.** About 33 views read a department's colour directly. That fixed neon set was drawn for the old dark screens and is faint on paper. Each of the six themes now has its own department palette (`GF.DEPT_PALETTES` in `core.js`). The palette is applied on every theme change and once when the app loads; each department's original colour is kept in `.color0`. A test (`dept-palettes.test.js`) checks that every colour is readable on its system's surface (3:1, the WCAG level for graphics).
+- **Chart series, grid and axis colours** come from each system's tokens.
+- **Sign-off box.** The sign-off screen already showed a "Before submitting, check" list. The box that holds it is now drawn per system:
+  - Almanac: an offset-shadow card with the signing statement in italic serif.
+  - Mass Weed: a cut-corner panel with an amber edge that warps in.
+  - Greenhouse: a soft amber sheet that springs up.
+- **Module check.** Screenshots of audit, analytics, dashboard and board looked right in Almanac, Mass Weed and Greenhouse. The floor screens were not checked, because the test user (QC) has no floor access.
+- **Checks:**
+  - Frontend tests: 838 pass.
+  - Real-browser e2e tests: see the commit for this change.

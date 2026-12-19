@@ -9,7 +9,7 @@
    tests/frontend/fixtures/shell-hash.json and fails when the shell changed
    under an unchanged VERSION (regenerate the fixture with
    `node tests/frontend/helpers/shell-hash.js --write`). */
-const VERSION = 'wwf-shell-v3.135.1';
+const VERSION = 'wwf-shell-v3.136.1';
 
 const SHELL = [
   '/',

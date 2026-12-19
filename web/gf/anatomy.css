@@ -489,3 +489,17 @@
 :root[data-theme^="massweed"] #nav .nav-group::before { position: static; left: auto; right: auto; top: auto; width: 8px; height: 8px; flex: 0 0 8px; opacity: 1; }
 :root[data-theme^="almanac"] #nav .nav-group::before, :root[data-theme^="greenhouse"] #nav .nav-group::before { content: none; }
 :root[data-theme^="greenhouse"] #nav .nav-group { text-transform: none; letter-spacing: .02em; font-size: 12px; font-weight: 800; }
+
+/* charts: series, grid and axis per system */
+:root[data-theme^="almanac"]    { --ch-a: var(--k-action); --ch-b: var(--k-warn); --ch-grid: var(--k-line-2); --ch-axis: var(--k-ink-3); }
+:root[data-theme^="massweed"]   { --ch-a: var(--k-action); --ch-b: var(--k-ok);   --ch-grid: rgba(var(--k-action-rgb), .14); --ch-axis: var(--k-ink-3); }
+:root[data-theme^="greenhouse"] { --ch-a: var(--k-action); --ch-b: #E0A030;       --ch-grid: var(--k-line); --ch-axis: var(--k-ink-3); }
+:root[data-theme^="massweed"] :is(.ana-panel, .dash-card) svg:not(.icon) :is(rect, path, circle)[fill^="var(--ch"] { filter: drop-shadow(0 0 4px rgba(var(--k-action-rgb), .45)); }
+
+/* sign-off: the box you sign in, with the statement and the checks before signing */
+.gf-presign { margin-top: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+:root[data-theme^="almanac"] .gf-presign { border: 1px solid var(--k-ink); border-radius: 2px; background: var(--k-surface); box-shadow: 4px 4px 0 var(--k-surface-3); }
+:root[data-theme^="almanac"] .gf-presign > div:first-child { font-family: var(--k-font-head); font-style: italic; font-size: 15px; }
+:root[data-theme^="massweed"] .gf-presign { border: 0; border-radius: 0; background: rgba(var(--k-action-rgb), .06);
+  box-shadow: inset 3px 0 0 var(--k-warn), inset 0 0 0 1px var(--k-line); clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px); animation: ds-mw-warp 380ms var(--ds-ease-out) both; }
+:root[data-theme^="greenhouse"] .gf-presign { border: 0; border-radius: 20px; background: var(--k-warn-soft); animation: ds-gh-sheet 420ms var(--ds-spring) both; }
