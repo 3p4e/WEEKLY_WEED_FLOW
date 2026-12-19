@@ -87,6 +87,15 @@ GF.WWF.regLoad = async () => {
       ? await GF.API._req('GET', `/registers/${st.dept}/${st.year}/calculated`).catch(() => null) : null;
     const weekPlan = st.mode === 'weekly' && st.data && st.data.sections.some(s => ['cp_week', 'dp_week'].includes((s.definition || {}).auto));
     st.planWeek = weekPlan ? await GF.API._req('GET', `/registers/${st.dept}/${st.week}/plan-week`).catch(() => null) : null;
+    // Linked sections follow their records without anyone pressing a button: once per department and
+    // week opened, the week is refreshed from the system, and read again only if something changed.
+    const key = `${st.dept}|${st.week}`;
+    if (st.mode === 'weekly' && st.data && !st.data.locked && Object.keys(st.data.links || {}).length && st.synced !== key) {
+      st.synced = key;
+      const r = await GF.API._req('POST', `/registers/${st.dept}/${st.week}/fill/system`).catch(() => null);
+      const n = Object.values((r || {}).sections || {}).reduce((a, x) => a + x.added + x.updated + x.removed, 0);
+      if (n) st.data = await GF.API._req('GET', `/registers/${st.dept}/${period}?mode=${st.mode}`);
+    }
   } catch (e) {
     st.err = e.message;
   } finally {

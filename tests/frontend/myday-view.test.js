@@ -98,3 +98,46 @@ test('an open (not-done) task scheduled for today still renders, unaffected by d
   assert.ok(html.includes('Swab room 3'), 'an open task for today must still appear in the Today list');
   h.close();
 });
+
+/* "This week" (GET /me/week, Stage 3 of docs/IMPROVEMENT-PLAN-2026-12.md): what
+   is mine across the week and where my department's report stands. */
+const WEEK = {
+  deadline: '2026-07-31', tasks: { overdue: 2, blocked: 0, due_today: 1 },
+  signatures: [{ document_id: 'd9', step: 'reviewed' }],
+  report: { status: 'locked', rows: 7, next: 'reviewed', mine: false, steps: [
+    { step: 'prepared', label: 'QC Manager', signed_by: 'Ana Q' },
+    { step: 'reviewed', label: 'QA', signed_by: null },
+    { step: 'approved', label: 'QP', signed_by: null }] },
+};
+
+test('This week: counts link to their screens, the report is steps, the next step names who is awaited', () => {
+  const h = loadMyday();
+  const { GF } = h;
+  GF.WWF._myday.week = WEEK;
+  const html = GF.views.myday();
+  assert.match(html, /id="md-week"/);
+  assert.match(html, /data-mw="mywork"[^>]*>\s*<b>2<\/b> overdue/);
+  assert.doesNotMatch(html, /blocked<\/button>/, 'a zero count is not shown');
+  assert.match(html, /data-mw="signoffs"[^>]*>\s*<b>1<\/b> waiting for your signature/);
+  assert.equal((html.match(/class="mw-step" data-done="1"/g) || []).length, 2, 'registers filled and prepared');
+  assert.equal((html.match(/class="mw-step" data-done="0"/g) || []).length, 2);
+  assert.match(html, /Ana Q/);
+  assert.match(html, /Waiting for: QA/);
+  assert.match(html, /report due 31\.07\. 14:00/);
+  h.close();
+});
+
+test('This week: my line to sign, nothing started, and nothing to show', () => {
+  const h = loadMyday();
+  const { GF } = h;
+  GF.WWF._myday.week = Object.assign({}, WEEK, { report: Object.assign({}, WEEK.report, { mine: true }) });
+  assert.match(GF.views.myday(), /data-mw-act="sign"/);
+  GF.WWF._myday.week = Object.assign({}, WEEK, { report: { status: 'none', rows: 0, steps: null, next: null, mine: false } });
+  const none = GF.views.myday();
+  assert.match(none, /data-mw-act="registers"/);
+  assert.match(none, /data-mw-act="report"/);
+  // an operator with nothing overdue: the panel stays out of the way
+  GF.WWF._myday.week = { deadline: '2026-07-31', tasks: { overdue: 0, blocked: 0, due_today: 0 }, signatures: [], report: null };
+  assert.doesNotMatch(GF.views.myday(), /id="md-week"/);
+  h.close();
+});

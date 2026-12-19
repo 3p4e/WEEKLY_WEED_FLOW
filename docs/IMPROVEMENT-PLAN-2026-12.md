@@ -192,9 +192,57 @@ module of its own or stay a register row. Until decided it stays a register row.
 
 ### Next in stage 2
 
-1. Refresh automatically when a register week is opened, so nobody has to press
-   the button; the button stays for a forced refresh.
+1. Done 2026-12-19: a register week refreshes its linked sections when it is
+   opened (once per department and week per visit; the page is read again only
+   if something changed). The button stays for a forced refresh.
 2. Once a department works from the module only, hide "Add row" on its linked
    sections.
 3. The gaps of step 7: the two staff sign-off lines, the room maps, test accounts
    for all nine departments.
+
+## 6. Stage 3 — organise around the person's day (started 2026-12-19)
+
+**Two corrections to §3 first.** Weakness 7 said there is no notification
+backbone. There is one: a per-user inbox with reasons, an unread count and a
+digest (`app/api/notifications.py`, `app/notify.py`), and signing a report line
+already notifies whoever may sign the next (`signoffs._notify_next`), as do
+executive decisions and directives. What is missing is narrower: a channel
+outside the app (e-mail), and a notification when a report is reopened. And
+step 10 (cut the rail) was largely done on 2026-12-17 (PR #59); a further cut
+needs to know what people actually open, which the application does not record.
+
+### Built
+
+- **`GET /me/week`** (`app/api/myweek.py`): one answer for "what is mine this
+  week" — my open tasks that are overdue, blocked or due today (any week), the
+  reports waiting for a line I may sign, and my department's report of the week
+  as steps: fill the registers, prepared, reviewed, approved, with who signed
+  and which is next. Before the report is compiled the steps show the lines to
+  come. It only reads; an operator gets the task counts only.
+- **"This week" on My Day** (`web/gf/myday-view.js`): the counts are buttons to
+  the screen that owns them; the report is four steps with the next one marked,
+  the name of who signed, and one action — open the registers, sign your line,
+  or who is awaited. It shows the Friday 14:00 deadline. With nothing to show it
+  stays out of the way.
+- `/me` is routed to the backend in `web/nginx.conf`, the e2e nginx config and
+  the service worker's network-first list.
+
+### Checks
+
+- `backend/tests/test_myweek.py` (manager, signer, operator, unauthenticated),
+  three new frontend tests, one new real-browser test (a QC manager goes from My
+  Day to the registers, and the linked sections refresh without a click).
+- Frontend 830 pass; real-browser suite 21 pass, 1 skipped on purpose; backend
+  25 tests across my week, linked, sign-off and registers pass.
+- Not run locally: the full backend suite.
+- Second-opinion review of `myweek.py` by `qwen/qwen4-35b-a3b`: no findings.
+
+### Next in stage 3
+
+1. The same panel on the department home and the executive home (for executives:
+   requests awaiting a decision, reports awaiting approval, departments late).
+2. Notify when a report is reopened.
+3. E-mail as a second channel — needs a mail server and an owner decision on
+   which events deserve an e-mail.
+4. Record which screens each role opens (counts only, no content), so the next
+   cut of the rail is made on evidence.

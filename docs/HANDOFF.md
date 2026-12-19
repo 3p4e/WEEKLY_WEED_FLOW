@@ -16,6 +16,10 @@ system loses: check GitHub and the host before acting on it.
   module that owns the record (`backend/app/api/linked.py`, tasks migration
   **0079**). QP batch certification and Production line clearance are left as
   registers on purpose — no module holds those records. PR #60.
+- Stage 3 (the person's day) is started: `GET /me/week` and a "This week" panel
+  on My Day; linked register sections refresh when a week is opened. The new
+  `/me` prefix is in `web/nginx.conf` — **the frontend image must be rebuilt
+  with the backend at the next deploy**, or the panel gets the SPA page.
 
 ## What happened on 2026-12-17
 

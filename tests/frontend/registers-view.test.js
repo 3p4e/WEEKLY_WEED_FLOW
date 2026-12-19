@@ -176,3 +176,27 @@ test('a section linked to a system record: mirrored rows are read-only, typed ro
   GF.WWF._reg.data = { locked: false, period: '2026-W51', sections: [SECTION], links: {} };
   assert.doesNotMatch(GF.views.registers(), /data-reg-link/);
 });
+
+test('opening a week refreshes its linked sections once, and reads again only when something changed', async () => {
+  const { window } = load();
+  const GF = window.GF;
+  const calls = [];
+  const page = (rows) => ({ locked: false, period: '2026-W51', links: { dev: { owner: 'x | QC', fields: [] } },
+                            sections: [Object.assign({}, SECTION, { key: 'dev', rows })] });
+  let changed = 1;
+  GF.API._req = async (method, url) => {
+    calls.push(`${method} ${url.replace(/\?.*/, '')}`);
+    if (url === '/workbook/departments') return [{ department_id: 'd1', name: 'Quality Control' }];
+    if (method === 'POST') return { sections: { dev: { added: changed, updated: 0, removed: 0 } } };
+    return page(calls.filter(c => c.startsWith('GET /registers')).length > 1 ? [{ id: 'm1', source: 'system', data: {} }] : []);
+  };
+  GF.WWF._reg.week = '2026-W51';
+  await GF.WWF.regLoad();
+  assert.deepEqual(calls, ['GET /workbook/departments', 'GET /registers/d1/2026-W51',
+    'POST /registers/d1/2026-W51/fill/system', 'GET /registers/d1/2026-W51']);
+  assert.equal(GF.WWF._reg.data.sections[0].rows.length, 1);
+  // the same week again: no second refresh
+  calls.length = 0; changed = 0;
+  await GF.WWF.regLoad();
+  assert.deepEqual(calls, ['GET /registers/d1/2026-W51']);
+});
