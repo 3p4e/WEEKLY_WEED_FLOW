@@ -233,3 +233,13 @@ The map's ground used to be a fixed near-black in every system. The room boxes a
 - Almanac: ink green with an offset paper shadow.
 - Mass Weed: navy with a faint grid, cut corners and glow.
 - Greenhouse: forest green with large rounded corners.
+
+### Checked 2026-12-19: every remaining screen (as COO)
+
+26 more screens were screenshotted in all three systems:
+- the task views: timeline, calendar, team, coordination, approvals, weekly report, inbox, AI intake, import, department home, search;
+- every QC screen: eCOA intake, laboratories, water/stability, specifications, product catalogue, genealogy, custody, register;
+- biosecurity: decontamination, destruction;
+- audit readiness, decisions, workload, the executive overview and the executive report.
+
+All of them render in each system's style, with nothing unstyled or broken, except the department home. Its "Due this week" (and other queue) task cards were narrow, grey and cramped, because the full-width task row was squeezed into 230px columns. They now use 320px columns and each system's own card style.
