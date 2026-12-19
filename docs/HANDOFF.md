@@ -5,6 +5,18 @@ because production still runs what they describe.** Read `CLAUDE.md` first (acce
 rules, deploy procedure, helpers). Anything here that disagrees with the live
 system loses: check GitHub and the host before acting on it.
 
+
+## 2026-12-19 — whole-application review, stage 2 started
+
+- **Read `docs/IMPROVEMENT-PLAN-2026-12.md`**: the review of the application as
+  one product, the six-stage plan, and the ownership map of stage 2.
+- **Owner instruction, 2026-12-19: do not restore the production containers now.**
+  Stage 1 of the plan is on hold. Production still has no WWF containers.
+- Stage 2 (one source of truth) is started: four register sections are filled
+  from the module that owns the record (`backend/app/api/linked.py`, tasks
+  migration **0079**). Six more are listed in the plan, and Certificates issued
+  still needs a test.
+
 ## What happened on 2026-12-17
 
 The owner asked to bring WWF up to the standard of the department workbooks

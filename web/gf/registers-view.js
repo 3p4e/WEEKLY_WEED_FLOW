@@ -213,8 +213,9 @@ function sectionHtml(sec, ro) {
     `<datalist id="reg-list-${sec.id}-${GF.esc(f.k)}">${f.list.map(o => `<option value="${GF.esc(o)}">`).join('')}</datalist>`).join('');
   const ths = fields.map(f => `<th style="text-align:left;font-size:11px;font-weight:600;color:var(--ink-2);padding:4px 6px;vertical-align:bottom">
       ${GF.esc(bi(f.t))}${f.decision ? ` <span title="${AL('A person decides this; the assistant never fills it', 'Ова го одлучува човек; асистентот никогаш не го пополнува')}">⚖</span>` : ''}</th>`).join('');
-  const trs = sec.rows.map(r => `<tr>${fields.map(f => cell(sec, r, f, ro)).join('')}
-      ${ro ? '' : `<td style="vertical-align:top"><button class="btn btn-sm" title="${AL('Delete row', 'Избриши ред')}" onclick="GF.WWF.regDelete('${r.id}')">✕</button></td>`}</tr>`).join('');
+  // a row that mirrors a system record (source 'system') is read here and corrected where it lives
+  const trs = sec.rows.map(r => `<tr${r.source === 'system' ? ' data-reg-system="1"' : ''}>${fields.map(f => cell(sec, r, f, ro || r.source === 'system')).join('')}
+      ${ro ? '' : r.source === 'system' ? `<td style="vertical-align:top;font-size:11px;color:var(--ink-3);white-space:nowrap" title="${AL('From the system record — correct it there', 'Од записот во системот — исправете го таму')}">⛓</td>` : `<td style="vertical-align:top"><button class="btn btn-sm" title="${AL('Delete row', 'Избриши ред')}" onclick="GF.WWF.regDelete('${r.id}')">✕</button></td>`}</tr>`).join('');
   return `<div class="reg-sec" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface)">
     ${title}${help}${lists}
     <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><thead><tr>${ths}${ro ? '' : '<th></th>'}</tr></thead>
@@ -259,6 +260,10 @@ GF.views.registers = function () {
     const def = sec.definition || {};
     let x = sumLine(sec);
     if (def.fill === 'unfinished') x += `<button class="btn btn-sm" style="margin-top:6px" onclick="GF.WWF.regFill('unfinished')">⤓ ${AL(`Add the unfinished tasks and open issues of ${st.year}`, `Додај ги незавршените задачи и отворените проблеми од ${st.year}`)}</button>`;
+    const owner = st.mode === 'weekly' && (d.links || {})[sec.key];
+    if (owner) x += `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px">
+        ${ro ? '' : `<button class="btn btn-sm" data-reg-link="${GF.esc(sec.key)}" onclick="GF.WWF.regFillSystem('${GF.esc(sec.key)}')">⟳ ${AL('Refresh from the system', 'Освежи од системот')}</button>`}
+        <span style="font-size:11.5px;color:var(--ink-3)">${AL('Recorded in', 'Се евидентира во')} ${GF.esc(bi(owner))}. ${AL('Rows marked ⛓ come from there and are not typed again.', 'Редовите означени со ⛓ доаѓаат од таму и не се внесуваат повторно.')}</span></div>`;
     if (GF.WWF.planFillButton) x += GF.WWF.planFillButton(def.fill);   // the plan's rooms, build and harvests
     if (def.fill === 'workload') x += `<button class="btn btn-sm" style="margin-top:6px" onclick="GF.WWF.regFill('workload')">⤓ ${AL(`Fill ${st.year} from the year's data`, `Пополни ${st.year} од податоците за годината`)}</button>`;
     if (st.mode === 'plan' && sec.key === 'directions') x += `<button class="btn btn-sm" style="margin-top:6px" onclick="GF.WWF.regLoadDirections()">⬇ ${AL('Load the directions and decisions from management', 'Вчитај ги насоките и одлуките од управата')}</button>`;
@@ -289,6 +294,17 @@ GF.WWF.regSaveCell = async (el) => {
     el.style.borderColor = '#E5484D';
     GF.toast(e.message, 'error');
   }
+};
+
+GF.WWF.regFillSystem = async (key) => {
+  try {
+    const r = await GF.API._req('POST', `/registers/${st.dept}/${st.week}/fill/system/${encodeURIComponent(key)}`);
+    const x = (r.sections || {})[key] || {};
+    const n = (x.added || 0) + (x.updated || 0) + (x.removed || 0);
+    GF.toast(n ? AL(`${x.added || 0} added, ${x.updated || 0} updated, ${x.removed || 0} removed`, `${x.added || 0} додадени, ${x.updated || 0} ажурирани, ${x.removed || 0} отстранети`)
+               : AL('Already up to date', 'Веќе е ажурно'), n ? 'success' : 'info');
+    GF.WWF.regLoad();
+  } catch (e) { GF.toast(e.message, 'error'); }
 };
 
 GF.WWF.regCarry = async () => {

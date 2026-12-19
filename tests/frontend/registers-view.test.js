@@ -149,3 +149,27 @@ test('year modes: tabs per department, calculated tables, sums, fill and accept'
   const cdoc = new cu.window.DOMParser().parseFromString(cu.GF.views.registers(), 'text/html');
   assert.ok([...cdoc.querySelectorAll('.reg-modes button')].some(b => b.textContent.includes('Cultivation plan')));
 });
+
+test('a section linked to a system record: mirrored rows are read-only, typed rows stay editable', () => {
+  const { window } = load();
+  const GF = window.GF;
+  GF.WWF._reg.depts = [{ department_id: 'd1', name: 'Quality Control' }];
+  GF.WWF._reg.dept = 'd1';
+  GF.WWF._reg.week = '2026-W51';
+  const sec = Object.assign({}, SECTION, { key: 'dev', rows: [
+    { id: 'm1', source: 'system', data: { batch: 'P050099' } },
+    { id: 't1', source: 'app', data: { batch: 'TYPED-1' } }] });
+  GF.WWF._reg.data = { locked: false, period: '2026-W51', sections: [sec],
+                       links: { dev: 'Контрола на квалитет → OOS истраги | Quality Control → OOS investigations' } };
+  const html = GF.views.registers();
+  assert.match(html, /data-reg-link="dev"/);
+  assert.match(html, /Quality Control → OOS investigations/);
+  assert.match(html, /data-reg-system="1"/);
+  assert.doesNotMatch(html, /data-reg-row="m1"/, 'no input and no delete for the mirrored row');
+  assert.doesNotMatch(html, /regDelete\('m1'\)/);
+  assert.match(html, /data-reg-row="t1"/);
+  assert.match(html, /regDelete\('t1'\)/);
+  // a section that is not linked shows no refresh
+  GF.WWF._reg.data = { locked: false, period: '2026-W51', sections: [SECTION], links: {} };
+  assert.doesNotMatch(GF.views.registers(), /data-reg-link/);
+});

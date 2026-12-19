@@ -1,0 +1,190 @@
+# Whole-application review and improvement plan
+
+Written 2026-12-19 at the owner's request: step back, look at Weekly Weed Flow as
+one product, say whether the approach is appropriate, modern and professional, and
+give a step-by-step plan for the backend, the frontend, the interface and the
+user's daily ease of use.
+
+**Basis of the review.** The code on `main` at `ef4957b`, the three test suites, and
+the walkthrough of 498 screens as 15 roles (`web/e2e/audit-roles.cjs`). It is not a
+pixel-level design critique of every screen.
+
+## 1. Verdict
+
+The foundations are professional and in places better than usual for this kind of
+system. The application has grown by addition, and it no longer behaves as one
+product. The approach is right for a regulated facility; what needs work is
+consolidation, the user's daily flow, and operations.
+
+## 2. What is sound
+
+| Area | Why it is right |
+|---|---|
+| Data integrity | Per-organisation isolation is enforced in the database (forced row-level security), every change is audit-logged by triggers, sign-off is authenticated in three steps. This is the standard GMP records need. |
+| Schema discipline | 79 migrations on the tasks database; CI checks that the schema file equals the migrations and rehearses them on real data. |
+| Testing | 827 frontend tests, 69 backend test files, a real-browser suite. |
+| Workbook model | Configurable sections and registers per department replaced fixed forms. It is the correct abstraction. |
+| AI use | The assistant proposes, a person applies, and it can be undone. |
+
+## 3. Where the approach is weak
+
+Measured on the code, 2026-12-19.
+
+1. **Two places for the same record.** The department registers repeat records
+   that WWF modules already hold (table in §5). A person cannot tell which one is
+   the truth, and the two drift.
+2. **Too many destinations.** About 50 screens in six modules, organised by
+   feature and not by "what must I do today".
+3. **A frontend without a component layer.** 25,000 lines of plain JavaScript in
+   70 script tags with no build step; HTML is assembled as strings in 171 places.
+   Every screen re-invents its table, form and dialog. This is the root of the
+   visual inconsistency, and it slows every change.
+4. **Inconsistent interaction.** 31 native browser alert / confirm boxes next to
+   custom dialogs and toasts; several skins and decorative effects that a records
+   system does not need.
+5. **Thin accessibility.** 35 accessibility attributes in the whole frontend.
+6. **An uneven backend.** 315 endpoints, some in files of 1,000 to 1,700 lines;
+   little paging on lists, few typed response contracts, no rate limiting, no
+   error tracking.
+7. **No notification backbone.** Sign-offs and decisions wait for people, and the
+   application mostly relies on them opening the right screen.
+8. **Operations.** Production is down because its database containers are gone.
+   One VM, manual deploys and a watchdog are not enough for a system of record.
+
+## 4. The plan
+
+Order: stages 1 and 2 remove risk, stage 3 is what people will feel most, stages
+4 to 6 make everything after them cheaper.
+
+### Stage 1 — Make it safe to depend on
+
+**On hold by the owner (2026-12-19): production is not to be restored now.**
+
+1. Restore production from backup and prove a full restore end to end.
+2. A scheduled restore test, so a backup is proven usable every week.
+3. Error tracking and uptime alerts that reach a person.
+4. Deploy as one command with automatic rollback; default branch to `main`.
+
+### Stage 2 — One source of truth (started, see §5)
+
+5. Decide per record type which side owns it.
+6. Make the other side a read-only view of the owner; remove the second entry.
+7. Close the gaps: the two staff sign-off lines, the room maps, test accounts for
+   all nine departments.
+
+### Stage 3 — Organise around the person's day
+
+8. One home screen per role: what is due, what waits for my signature, what is
+   blocked, this week's report status.
+9. Notifications (in the app first, then e-mail) for sign-off requests, decisions
+   and overdue items.
+10. Cut the rail to what each role uses weekly; the rest behind search.
+11. The weekly cycle as one guided flow — fill, review, sign, lock — with a
+    visible progress bar.
+
+### Stage 4 — One design system
+
+12. Tokens and about ten shared components: table, form field, dialog, toast,
+    empty state, status badge, page header.
+13. Every native alert / confirm replaced by the shared dialog.
+14. One light and one dark theme; decorative effects off the work screens.
+15. Accessibility pass: keyboard, focus, labels, contrast.
+16. Mobile first for floor roles: large targets, offline entry that syncs later,
+    scanning of batch codes.
+
+### Stage 5 — Frontend engineering
+
+17. A build step and modules, without a rewrite.
+18. Screens onto the shared components one module at a time, registers and
+    sign-off first.
+19. Typed API calls generated from the backend contract.
+
+### Stage 6 — Backend engineering
+
+20. The largest files split into a service layer under thin endpoints.
+21. Typed responses, paging on every list, one error shape.
+22. Rate limiting on login and the AI endpoints; a background job queue for
+    reports and imports.
+
+### Quality of life — cheap, high value, any time
+
+- Autosave with a visible "saved" state in registers.
+- Copy last week's rows forward.
+- Keyboard entry in tables and paste from Excel.
+- Saved filters.
+- Inline validation in place of errors after submit.
+- One export to PDF and Excel everywhere.
+
+## 5. Stage 2 — the ownership map
+
+**Rule proposed:** the module that records the event when it happens owns the
+record; the weekly register is the report of it and is filled from the module.
+Where no module exists, the register is the record.
+
+The first version of this review said CAPA and deviations exist twice. That was
+wrong: the QC LIMS holds OOS investigations only. CAPA, deviations, change control
+and audits exist only in the QA register, so there is nothing to reconcile there.
+
+| Register section | Module that also holds it | Owner | State |
+|---|---|---|---|
+| Cultivation · Harvest | `harvests` (Cultivation → Harvest) | module | **linked** |
+| Cultivation · IPM | `ipm_applications` | module | **linked** (the product lot is not recorded by the module and stays empty) |
+| QC · Deviations and OOS | `qc_oos_records` | module, for OOS / OOT | **linked**; a plain deviation is still typed in the register |
+| QC · Certificates issued | `qc_coq` (approved) | module | **linked** (not yet covered by a test — see below) |
+| QC · Samples and tests | `qc_samples`, `qc_results` | module | to do |
+| QP · Batch certification | `qc_certificates` | module | to do |
+| Cultivation · Plants | `plant_batches`, `plant_phase_events` | module | to do |
+| Fertigation · EC/pH log, tanks | `irrigation_events` | module | to do |
+| Production · Drying | `harvests` (dry weights) | module | to do |
+| Production · Cleaning | `decon_*`, `corridor_cleanings` | module | to do |
+| QA · Deviations, CAPA, change control, audits | none | register | nothing to do |
+| Warehouse, Procurement, Maintenance registers | none | register | nothing to do |
+
+**Owner decision still open:** whether a plain (non-OOS) deviation should get a
+module of its own or stay a register row. Until decided it stays a register row.
+
+### What "linked" means (built 2026-12-19)
+
+- `POST /registers/{dept}/{week}/fill/system[/{section}]` writes one register row
+  per owning record of the week, found again by `row_ref = sys:<kind>:<id>`, with
+  `source = 'system'` (tasks migration 0079). `GET /registers/links` lists the
+  linked sections; the register page gets them in `links`.
+- A mirrored row is read-only in the register: edit and delete answer 409, and the
+  assistant refuses it too. It is corrected where the record lives.
+- Rows typed by hand or imported from a workbook file are not touched, so a
+  department that has not moved its entry to the module loses nothing.
+- A record that leaves the week takes its mirrored row with it. A second refresh
+  changes nothing.
+- The week is the report week, Saturday to Friday, on the facility calendar.
+- An OOS investigation appears in every week it was open in, so "carry last
+  week's open rows" skips mirrored rows.
+- A locked week refuses the refresh: it is the submitted record.
+- In the interface a linked section shows "Refresh from the system", names the
+  owning module, and marks mirrored rows ⛓.
+
+### Checks
+
+- `backend/tests/test_linked.py` (2 tests): harvest, IPM and OOS end to end,
+  read-only, idempotent, correction follows, removal, the typed row stays, the
+  carry skips. **Certificates issued has no test yet** — creating an approved CoQ
+  needs a specification, results and two signatures; the query is simple, but it
+  is unproven until a test exists.
+- 53 backend tests across registers, assistant, plans, workbook import, sign-off
+  and the executive loop pass; 827 frontend tests pass; `schema.tasks.sql` equals
+  the migrations.
+- Not run for this change: the full backend suite and the real-browser suite.
+- Second-opinion review by `qwen/qwen4-35b-a3b`. One finding kept as designed: a
+  row that already carries a `sys:` reference but another source is taken over by
+  the refresh — such a row can only be an old carried copy of a mirrored row.
+  Its other findings it withdrew itself (the refresh runs inside the one
+  transaction `rls()` opens; the period is validated before the window is
+  computed).
+
+### Next in stage 2
+
+1. A test for Certificates issued.
+2. Link the remaining six sections of the table, one department at a time.
+3. Refresh automatically when a register week is opened, so nobody has to press
+   the button; the button stays for a forced refresh.
+4. Once a department works from the module only, hide "Add row" on its linked
+   sections.

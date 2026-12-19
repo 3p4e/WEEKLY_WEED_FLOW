@@ -405,6 +405,8 @@ async def apply(proposal_id: str, body: ApplyIn = Body(...),
                                  " AND period_key=$3 FOR UPDATE", a["row_id"], s["id"], p["period_key"])
             if r is None or r["updated_at"] > p["created_at"]:
                 raise HTTPException(409, f"item {i + 1}: the row has changed since the proposal — ask again")
+            if r["source"] == "system":
+                raise HTTPException(409, f"item {i + 1}: the row comes from the system record — correct it there")
             before = {"section_id": str(r["section_id"]), "row_ref": r["row_ref"], "position": r["position"],
                       "data": r["data"], "source": r["source"]}
             if a["op"] == "delete":
