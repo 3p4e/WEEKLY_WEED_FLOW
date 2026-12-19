@@ -123,3 +123,31 @@ Not yet built from the design:
 - Looked at in a real browser on the running app: Almanac light and dark,
   Mass Weed, Greenhouse light and dark, on My Day and the registers, at desktop
   width, and Almanac at phone width.
+
+## 2026-12-19 — the owner's correction: a design system is every visible part
+
+The owner said: "By design system, I'm imagining everything starting from the looks, how the buttons are shaped and looked, shaded and designed, to the eyebrows shape, looks and form, to every single look thingy."
+
+What is built so far is not that. Today the three systems share one set of component rules and differ only in colours, fonts and corner radius. From here on, each system gets its own **component anatomy**. That means its own shape, shading, border, state and motion for every part listed below. The old `mass-weed.css` is not reused for any of it.
+
+| Part | Almanac (paper ledger) | Mass Weed (fresh, Mass Effect: ship console) | Greenhouse (soft, rounded, friendly) |
+|---|---|---|---|
+| Primary button | Solid ink fill, 6px corners, 1px inset top highlight, no shadow; pressed shifts 1px down | Chamfered corners (clip-path), cyan edge line plus inner glow, uppercase tracked label, a scan sweep on hover; pressed fills solid | Pill, soft vertical gradient, 0 2px 0 darker "lip" shadow; pressed flattens the lip |
+| Secondary button | Hairline outline, paper fill | Transparent fill, a 1px cyan bracket on the left and right ends only | Tinted fill, no border |
+| Eyebrow (label above a heading) | Small caps serif, rule line after it | Orbitron 10px, a cyan tick block in front, `// SECTION` style, tracked | Rounded tinted chip with a dot |
+| Heading | Literata, sentence case | Saira Condensed uppercase, thin underline that fades out to the right | Unbounded, tight, sentence case |
+| Card / panel | Paper, 1px rule, a folded-corner hint top right | Dark glass, chamfer at top-left and bottom-right, corner brackets, faint scanline texture | 16px radius, soft drop shadow, no border |
+| Input | Underline only, ledger-style | Bracketed field, monospace caret colour, glow on focus | Filled rounded field, thick focus ring |
+| Chip / badge | Stamped outline (looks like an ink stamp) | Hex-cut tag with a status LED dot | Soft pill |
+| Tabs / segmented | Underlined tabs like book dividers | Angled tabs (parallelogram), active one lit | Sliding pill indicator |
+| Table | Ruled ledger lines, alternating paper tint | HUD grid, row highlight bar on hover | Rows as rounded cards on phone |
+| Rail item | Text with a margin rule, active item has an ink bar | Icon + uppercase label, active has a lit chevron and glow | Pill highlight behind the icon |
+| Progress / steps | Thin ink line with dots | Segmented bar (blocks fill up), percent in Orbitron | Thick rounded bar |
+| Focus ring | 2px ink outline | Cyan double ring | Soft 3px halo |
+| Motion | None besides fades | Short sweeps and flickers, off under reduced motion | Gentle spring on press |
+
+Order of work:
+
+1. A **component sheet board** for each system on the design canvas. It shows every part above, in every state (rest, hover, pressed, focus, disabled), light and dark. The owner approves it before the code goes in.
+2. Build it in `system.css`: Mass Weed first, as fresh themes `massweed-dark` and `massweed-light`.
+3. Then the rail, then the QC screens, then the remaining gaps.
