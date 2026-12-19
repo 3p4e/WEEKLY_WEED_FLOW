@@ -224,3 +224,12 @@ The floor screens were seeded with three rooms, two cultivars, three batches, a 
 - **Irrigation readings could show float noise** such as 6.1000000000000005. They now display rounded to two decimals.
 
 Frontend tests pass.
+
+### Checked 2026-12-19: the floor-plan map
+
+The packaged ground-floor register (191 rooms, `POST /facility/layout/import`) was loaded and the Facility → Floor plan tab checked in all three systems. The map lays out all rooms, and the zone legend, search and zoom work.
+
+The map's ground used to be a fixed near-black in every system. The room boxes and labels are drawn for a dark ground, so it stays dark, but each system now frames and tints it its own way:
+- Almanac: ink green with an offset paper shadow.
+- Mass Weed: navy with a faint grid, cut corners and glow.
+- Greenhouse: forest green with large rounded corners.
