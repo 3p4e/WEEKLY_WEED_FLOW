@@ -116,11 +116,13 @@ test('This week: counts link to their screens, the report is steps, the next ste
   GF.WWF._myday.week = WEEK;
   const html = GF.views.myday();
   assert.match(html, /id="md-week"/);
-  assert.match(html, /data-mw="mywork"[^>]*>\s*<b>2<\/b> overdue/);
-  assert.doesNotMatch(html, /blocked<\/button>/, 'a zero count is not shown');
-  assert.match(html, /data-mw="signoffs"[^>]*>\s*<b>1<\/b> waiting for your signature/);
-  assert.equal((html.match(/class="mw-step" data-done="1"/g) || []).length, 2, 'registers filled and prepared');
-  assert.equal((html.match(/class="mw-step" data-done="0"/g) || []).length, 2);
+  // what needs the person comes as tiles, each with its own action; a zero count is not shown
+  assert.match(html, /class="gf-tile gf-tile--bad" data-mw="mywork"[\s\S]*?<span class="n">2<\/span><span class="t">Tasks past their date/);
+  assert.match(html, /class="gf-tile gf-tile--warn" data-mw="signoffs"[\s\S]*?<span class="n">1<\/span><span class="t">Report awaiting your signature/);
+  assert.match(html, /<span class="n">1<\/span><span class="t">Due today/);
+  assert.doesNotMatch(html, /Blocked tasks/, 'blocked tasks are counted on the late tile only when there are late ones; here none are blocked');
+  assert.equal((html.match(/class="gf-step" data-done="1"/g) || []).length, 2, 'registers filled and prepared');
+  assert.equal((html.match(/class="gf-step" data-done="0"/g) || []).length, 2);
   assert.match(html, /Ana Q/);
   assert.match(html, /Waiting for: QA/);
   assert.match(html, /report due 31\.07\. 14:00/);

@@ -168,7 +168,7 @@ GF.WWF.regAcceptPlan = async () => {
   } catch (e) { GF.toast(e.message, 'error'); }
 };
 
-const inSt = 'font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);color:var(--ink);width:100%;box-sizing:border-box;min-width:90px';
+const inSt = 'font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--field-line, var(--line));border-radius:6px;background:var(--field-bg, var(--surface-2));color:var(--ink);width:100%;box-sizing:border-box;min-width:90px';
 
 function cell(sec, row, f, ro) {
   const v = (row && row.data && row.data[f.k] != null) ? String(row.data[f.k]) : '';
@@ -208,13 +208,14 @@ function sectionHtml(sec, ro) {
       <div style="flex:1"></div>
       ${ro ? '' : `<button class="btn btn-sm" onclick="GF.WWF.regAddRow('${sec.id}')">+ ${AL('Add row', 'Додај ред')}</button>`}
     </div>`;
+  const anchor = ` id="reg-sec-${GF.esc(sec.key)}"`;
   if (sec.kind === 'text') {
     const items = sec.rows.map(r => `<div style="display:flex;gap:6px;margin:3px 0">
         ${ro ? `<div style="font-size:12.5px;white-space:pre-wrap">• ${GF.esc(r.data.text || '')}</div>`
              : `<textarea data-reg-row="${r.id}" data-reg-sec="${sec.id}" data-reg-k="text" onchange="GF.WWF.regSaveCell(this)" rows="1" style="${inSt}">${GF.esc(r.data.text || '')}</textarea>
                 <button class="btn btn-sm" title="${AL('Delete', 'Избриши')}" onclick="GF.WWF.regDelete('${r.id}')">✕</button>`}
       </div>`).join('');
-    return `<div class="reg-sec" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface)">${title}${help}${items || `<div style="font-size:12px;color:var(--ink-3)">—</div>`}</div>`;
+    return `<div class="reg-sec"${anchor} style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface)">${title}${help}${items || `<div style="font-size:12px;color:var(--ink-3)">—</div>`}</div>`;
   }
   let fields = (def.fields || []).filter(f => f && f.k);
   if (def.num && !fields.some(f => f.k === 'no')) fields = [{ k: 'no', t: 'Бр. | No.', type: 'text' }].concat(fields);
@@ -227,12 +228,30 @@ function sectionHtml(sec, ro) {
   const own = ((((st.data || {}).links || {})[sec.key]) || {}).fields || [];
   const trs = sec.rows.map(r => `<tr${r.source === 'system' ? ' data-reg-system="1"' : ''}>${fields.map(f => cell(sec, r, f, ro || (r.source === 'system' && own.includes(f.k)))).join('')}
       ${ro ? '' : r.source === 'system' ? `<td style="vertical-align:top;font-size:11px;color:var(--ink-3);white-space:nowrap" title="${AL('From the system record — correct it there', 'Од записот во системот — исправете го таму')}">⛓</td>` : `<td style="vertical-align:top"><button class="btn btn-sm" title="${AL('Delete row', 'Избриши ред')}" onclick="GF.WWF.regDelete('${r.id}')">✕</button></td>`}</tr>`).join('');
-  return `<div class="reg-sec" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface)">
+  return `<div class="reg-sec"${anchor} style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface)">
     ${title}${help}${lists}
     <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><thead><tr>${ths}${ro ? '' : '<th></th>'}</tr></thead>
     <tbody>${trs || `<tr><td colspan="${fields.length + 1}" style="font-size:12px;color:var(--ink-3);padding:6px">${st.mode === 'weekly' ? AL('No entries this week', 'Нема внесови оваа недела') : AL('No entries yet', 'Сè уште нема внесови')}</td></tr>`}</tbody></table></div>
   </div>`;
 }
+
+// One bar of the week's sections, each with its state (design: docs/DESIGN-SYSTEMS-2026-12.md):
+// a filled dot when it has rows, an empty one when not, red when an issue or deviation is still open.
+// A click scrolls to the section; every section stays on the page.
+function secBar(sections) {
+  if (st.mode !== 'weekly') return '';
+  const list = sections.filter(s => s.kind !== 'auto');
+  if (list.length < 3) return '';
+  const openRow = (r) => { const v = String((r.data || {}).status || ''); return v && !/затвор|closed/i.test(v); };
+  return `<nav class="gf-secbar" aria-label="${AL('Sections', 'Делови')}">${list.map(s => {
+    const n = (s.rows || []).length;
+    const open = (s.rows || []).filter(openRow).length;
+    const state = open ? 'open' : n ? 'ok' : '';
+    return `<button type="button" data-sec="${GF.esc(s.key)}" onclick="GF.WWF.regJump('${GF.esc(s.key)}')"><i class="${state}" aria-hidden="true"></i>${GF.esc(AL(s.title, s.title_mk || s.title))}${open
+      ? ` <b style="color:var(--red)">${open} ${AL('open', 'отворени')}</b>` : n ? ` <span style="color:var(--ink-3)">${n}</span>` : ''}</button>`;
+  }).join('')}</nav>`;
+}
+GF.WWF.regJump = (key) => { const el = document.getElementById('reg-sec-' + key); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 
 GF.views.registers = function () {
   if (!st.data && !st.busy && !st.err) setTimeout(GF.WWF.regLoad, 0);
@@ -285,7 +304,7 @@ GF.views.registers = function () {
     ? `<div class="reg-sec" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface)">
          <b style="font-size:13.5px">${GF.esc(AL(sec.title, sec.title_mk || sec.title))}</b> <span style="font-size:11px;color:var(--ink-3)">${AL('calculated', 'пресметано')}</span>${autoHtml(sec)}${!ro && GF.WWF.planFillButton ? GF.WWF.planFillButton((sec.definition || {}).fill) : ''}</div>`
     : sectionHtml(sec, ro).replace(/<\/div>\s*$/, extras(sec) + '</div>');
-  return `<div id="registers-view" style="padding:4px 2px 40px">${head}${note}${!ro && GF.WWF.raHtml ? GF.WWF.raHtml() : ''}
+  return `<div id="registers-view" style="padding:4px 2px 40px">${head}${note}${secBar(sections)}${!ro && GF.WWF.raHtml ? GF.WWF.raHtml() : ''}
     ${sections.length ? sections.map(render1).join('') : `<div style="color:var(--ink-3);font-size:13px">${AL('This department has no registers yet.', 'Овој сектор сè уште нема регистри.')}</div>`}
   </div>`;
 };

@@ -16,6 +16,9 @@ test.beforeAll(() => {
 test('Blaze sits in the rail below the menu, opens the assistant, floats and docks back', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });   // a desktop rail with empty fill below the menu
   await login(page, creds.username, creds.password);
+  // Blaze belongs to the Mass Weed system; Almanac and Greenhouse keep the work screens free
+  // of decoration and open the assistant from the top bar (the next test).
+  await page.evaluate(() => /** @type {any} */ (window).GF.setTheme('mass-weed', { silent: true }));
   const fab = page.locator('#blaze-fab');
 
   await test.step('docked in the rail, directly below the last menu item', async () => {
@@ -81,4 +84,16 @@ test('Blaze sits in the rail below the menu, opens the assistant, floats and doc
     await page.keyboard.press('Shift+Home');
     await expect(page.locator('#sidebar #blaze-dock #blaze-fab')).toHaveCount(1);
   });
+});
+
+test('the default system (Almanac) shows no mascot, and the assistant opens from the top bar', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await login(page, creds.username, creds.password);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'almanac');
+  await expect(page.locator('#blaze-fab')).toBeHidden();
+  // the rail and the buttons are in sentence case
+  expect(await page.locator('#nav .nav-item').first().evaluate((e) => getComputedStyle(e).textTransform)).toBe('none');
+  expect(await page.locator('#newtask-btn').evaluate((e) => getComputedStyle(e).textTransform)).toBe('none');
+  await page.locator('#assistant-btn').click();
+  await expect(page.locator('#assistant-drawer')).toHaveClass(/open/);
 });

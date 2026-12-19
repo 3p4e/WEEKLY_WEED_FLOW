@@ -136,19 +136,22 @@ test('an unknown skin id snaps to the default instead of styling nothing', () =>
   h.close();
 });
 
-test('the theme picker always offers the hue row — Mass Weed is the only identity', () => {
+test('the look picker: Mass Weed is one of three systems, and its three accents are its hues', () => {
+  // Design systems (owner decision 2026-12-19, docs/DESIGN-SYSTEMS-2026-12.md): the picker offers
+  // Almanac, Mass Weed and Greenhouse, light or dark, and three accents. For Mass Weed the
+  // accents are its own hue schemes Alliance, Spectre and Citadel.
   const h = loadGF({ files: ['data.js', 'core.js'] });
   const doc = h.window.document;
   doc.documentElement.dataset.theme = 'mass-weed';
   h.GF.openThemePicker();
-  assert.equal(doc.querySelectorAll('.mw-skins__dot').length, h.GF.MW_SKINS.length,
-    'one dot per hue while the mass-weed theme is active');
-  // Exclusive Mass Weed: a stale retired id on <html> heals to the identity,
-  // so the picker STILL offers the hue row — there is no non-mass-weed state.
+  assert.deepEqual([...doc.querySelectorAll('[data-sys]')].map(b => b.dataset.sys), ['almanac', 'mass-weed', 'greenhouse']);
+  assert.equal(doc.querySelector('[data-sys="mass-weed"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(doc.querySelectorAll('[data-accent-pick]').length, 3);
+  h.GF.pickAccent(1);
+  assert.equal(doc.documentElement.dataset.skin, 'spectre', 'the second Mass Weed accent is the Spectre hue');
+  // a retired theme id still heals to the Mass Weed of its brightness
   doc.documentElement.dataset.theme = 'nord';
-  h.GF.openThemePicker();
-  assert.equal(doc.querySelectorAll('.mw-skins__dot').length, h.GF.MW_SKINS.length,
-    'a retired theme id heals to mass-weed (GF.curTheme → healTheme), so the hue row must still render');
+  assert.equal(h.GF.curTheme(), 'mass-weed');
   h.close();
 });
 

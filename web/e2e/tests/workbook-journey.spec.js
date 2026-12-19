@@ -146,12 +146,16 @@ test('My Day: a department manager sees the week as steps and is led to the regi
   await page.locator('#nav .nav-item[data-nav="myday"]').click();
   const panel = page.locator('#md-week');
   await expect(panel).toBeVisible({ timeout: 10_000 });
-  await expect(panel.locator('[data-mw="mywork"]')).toContainText('1');
-  await expect(panel.locator('.mw-step')).toHaveCount(4);
+  // what needs the person is a tile above the panel; the report is four numbered steps
+  await expect(page.locator('#md-tiles [data-mw="mywork"]').first()).toContainText('1');
+  await expect(panel.locator('.gf-step')).toHaveCount(4);
   // the first step leads to the registers, where the linked sections are named and refreshed without a click
   const filled = page.waitForResponse(r => r.url().includes('/fill/system') && r.request().method() === 'POST');
   await panel.locator('[data-mw-act="registers"]').click();
   await expect(page.locator('#registers-view')).toBeVisible({ timeout: 10_000 });
   expect((await filled).status()).toBe(200);
   await expect(page.locator('#registers-view [data-reg-link="dev"]')).toBeVisible();
+  // the section bar jumps to a section
+  await page.locator('.gf-secbar [data-sec="dev"]').click();
+  await expect(page.locator('#reg-sec-dev')).toBeInViewport();
 });

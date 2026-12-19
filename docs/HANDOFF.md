@@ -6,6 +6,16 @@ rules, deploy procedure, helpers). Anything here that disagrees with the live
 system loses: check GitHub and the host before acting on it.
 
 
+## 2026-12-19 — design systems built (stage 4 of the plan)
+
+- **Read `docs/DESIGN-SYSTEMS-2026-12.md`.** Three systems on one structure:
+  Almanac (default), Mass Weed (the existing HUD, kept) and Greenhouse, each
+  light and dark with three accents, chosen from the palette button.
+  `web/gf/system.css` holds Almanac and Greenhouse; Mass Weed stays in
+  `mass-weed.css`. Designs: https://claude.ai/artifact/QjM5rV9xKjF6E4fRASjSdn.
+- Home (My Day) and the registers are redesigned; the rail and the other
+  screens are not yet. `skins.css` is gone.
+
 ## 2026-12-19 — whole-application review, stage 2 started
 
 - **Read `docs/IMPROVEMENT-PLAN-2026-12.md`**: the review of the application as
