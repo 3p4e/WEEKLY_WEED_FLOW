@@ -371,4 +371,27 @@ async def reopen(doc_id: str, body: ReopenIn, user: dict = Depends(require_role(
                 "INSERT INTO document_events(org_id, document_id, action, actor_id, actor_name, reason, detail)"
                 " VALUES ($1,$2,'reopened',$3,$4,$5,$6)",
                 user["org_id"], doc_id, user["id"], prof["full_name"] or "", reason, {"superseded": n})
+    await _notify_reopened(user, doc, lines, [r["signer_id"] for r in now_active.values()], reason)
     return {"status": "draft", "superseded": n}
+
+
+async def _notify_reopened(user: dict, doc, lines, signers, reason: str) -> None:
+    """A reopened report is a draft again and its signatures no longer stand:
+    tell everyone who had signed it, and whoever prepares it (the work is
+    theirs again). The reopening is already committed; a failure here costs
+    the notification only."""
+    try:
+        async with rls_users(user) as uc:
+            profs = await uc.fetch(
+                "SELECT id, role, department_id FROM profiles"
+                " WHERE org_id=$1 AND is_deleted=false AND is_active=true", user["org_id"])
+        rcpts = [(str(s), "report") for s in signers]
+        rcpts += [(str(p["id"]), "report") for p in profs
+                  if may_sign(dict(p), lines[0], doc["dept_code"], str(doc["department_id"]))[0]]
+        async with rls(user) as c:
+            await safe_emit(c, user, verb="report_reopened", object_type="document", object_id=str(doc["id"]),
+                            recipients=rcpts, department_id=doc["department_id"],
+                            params={"week_start": str(doc["week_start"]), "department": doc["dept_code"],
+                                    "reason": reason[:300]})
+    except Exception:
+        pass

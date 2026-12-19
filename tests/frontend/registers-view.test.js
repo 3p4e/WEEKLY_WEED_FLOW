@@ -149,3 +149,54 @@ test('year modes: tabs per department, calculated tables, sums, fill and accept'
   const cdoc = new cu.window.DOMParser().parseFromString(cu.GF.views.registers(), 'text/html');
   assert.ok([...cdoc.querySelectorAll('.reg-modes button')].some(b => b.textContent.includes('Cultivation plan')));
 });
+
+test('a section linked to a system record: mirrored rows are read-only, typed rows stay editable', () => {
+  const { window } = load();
+  const GF = window.GF;
+  GF.WWF._reg.depts = [{ department_id: 'd1', name: 'Quality Control' }];
+  GF.WWF._reg.dept = 'd1';
+  GF.WWF._reg.week = '2026-W51';
+  const sec = Object.assign({}, SECTION, { key: 'dev', rows: [
+    { id: 'm1', source: 'system', data: { batch: 'P050099' } },
+    { id: 't1', source: 'app', data: { batch: 'TYPED-1' } }] });
+  GF.WWF._reg.data = { locked: false, period: '2026-W51', sections: [sec],
+                       links: { dev: { owner: 'Контрола на квалитет → OOS истраги | Quality Control → OOS investigations',
+                                       fields: ['batch', 'verdict'] } } };
+  const html = GF.views.registers();
+  assert.match(html, /data-reg-link="dev"/);
+  assert.match(html, /Quality Control → OOS investigations/);
+  assert.match(html, /data-reg-system="1"/);
+  // the record's fields are text; the field the module does not hold stays an input
+  assert.doesNotMatch(html, /data-reg-row="m1" data-reg-sec="s1" data-reg-k="batch"/);
+  assert.match(html, /data-reg-row="m1" data-reg-sec="s1" data-reg-k="sdate"/);
+  assert.doesNotMatch(html, /regDelete\('m1'\)/);
+  assert.match(html, /data-reg-row="t1"/);
+  assert.match(html, /regDelete\('t1'\)/);
+  // a section that is not linked shows no refresh
+  GF.WWF._reg.data = { locked: false, period: '2026-W51', sections: [SECTION], links: {} };
+  assert.doesNotMatch(GF.views.registers(), /data-reg-link/);
+});
+
+test('opening a week refreshes its linked sections once, and reads again only when something changed', async () => {
+  const { window } = load();
+  const GF = window.GF;
+  const calls = [];
+  const page = (rows) => ({ locked: false, period: '2026-W51', links: { dev: { owner: 'x | QC', fields: [] } },
+                            sections: [Object.assign({}, SECTION, { key: 'dev', rows })] });
+  let changed = 1;
+  GF.API._req = async (method, url) => {
+    calls.push(`${method} ${url.replace(/\?.*/, '')}`);
+    if (url === '/workbook/departments') return [{ department_id: 'd1', name: 'Quality Control' }];
+    if (method === 'POST') return { sections: { dev: { added: changed, updated: 0, removed: 0 } } };
+    return page(calls.filter(c => c.startsWith('GET /registers')).length > 1 ? [{ id: 'm1', source: 'system', data: {} }] : []);
+  };
+  GF.WWF._reg.week = '2026-W51';
+  await GF.WWF.regLoad();
+  assert.deepEqual(calls, ['GET /workbook/departments', 'GET /registers/d1/2026-W51',
+    'POST /registers/d1/2026-W51/fill/system', 'GET /registers/d1/2026-W51']);
+  assert.equal(GF.WWF._reg.data.sections[0].rows.length, 1);
+  // the same week again: no second refresh
+  calls.length = 0; changed = 0;
+  await GF.WWF.regLoad();
+  assert.deepEqual(calls, ['GET /registers/d1/2026-W51']);
+});

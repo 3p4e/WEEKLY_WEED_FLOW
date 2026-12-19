@@ -9,13 +9,13 @@
    tests/frontend/fixtures/shell-hash.json and fails when the shell changed
    under an unchanged VERSION (regenerate the fixture with
    `node tests/frontend/helpers/shell-hash.js --write`). */
-const VERSION = 'wwf-shell-v3.120.0';
+const VERSION = 'wwf-shell-v3.130.0';
 
 const SHELL = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
-  '/gf/app.css', '/gf/skins.css', '/gf/brand.css', '/gf/mobile.css', '/gf/views.css', '/gf/leaf-fx.css', '/gf/entry.css', '/gf/mass-weed.css',
+  '/gf/app.css', '/gf/brand.css', '/gf/mobile.css', '/gf/views.css', '/gf/leaf-fx.css', '/gf/entry.css', '/gf/mass-weed.css', '/gf/system.css',
   '/gf/boot-guard.js', '/gf/data.js', '/gf/core.js', '/gf/render.js', '/gf/voice.js',
   '/gf/export.js', '/gf/views.js', '/gf/cmdk.js', '/gf/calendar-view.js', '/gf/workload-view.js', '/gf/leaf-fx.js', '/gf/assistant.js', '/gf/blaze.js', '/gf/main.js',
   '/gf/api.js', '/gf/demo.js', '/gf/integrate.js', '/gf/audit-view.js', '/gf/collab.js', '/gf/task-extras.js', '/gf/worklog.js', '/gf/task-detail-view.js',
@@ -37,7 +37,7 @@ const SHELL = [
 // next deploy. `decon` was missing here while live in production for exactly
 // that reason, so tests/frontend/sw-api-routes.test.js now compares the two
 // lists and fails on any drift.
-const API_RE = /^\/(auth|departments|weeks|tasks|sessions|capture|intake|ai|audit|reports|notifications|activity|handoffs|facility|cultivation|decon|waste|approvals|qms|qc|demo|workbook|registers|executive|health)(\/|$|\?)/;
+const API_RE = /^\/(auth|departments|weeks|tasks|sessions|capture|intake|ai|audit|reports|notifications|activity|handoffs|facility|cultivation|decon|waste|approvals|qms|qc|demo|workbook|registers|executive|me|health)(\/|$|\?)/;
 
 self.addEventListener('install', (e) => {
   // cache: 'reload' bypasses the HTTP cache on install. nginx serves js/css

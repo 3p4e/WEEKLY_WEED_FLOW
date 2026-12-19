@@ -145,6 +145,8 @@ GF.views = GF.views || {};
     // panel edge and chip below inherits it; cards also set their own (same
     // value here, but a card rendered outside this view must not depend on
     // an ancestor happening to provide it).
-    return head + presets + empty + `<div class="dh-panels" style="--mw-acc:${d.color}">${panels}</div>`;
+    // "This week" (myday-view.js): what is mine, and the department's report as steps
+    const week = GF.WWF && GF.WWF.weekPanel ? GF.WWF.weekPanel() : '';
+    return head + week + presets + empty + `<div class="dh-panels" style="--mw-acc:${d.color}">${panels}</div>`;
   };
 })();

@@ -5,6 +5,32 @@ because production still runs what they describe.** Read `CLAUDE.md` first (acce
 rules, deploy procedure, helpers). Anything here that disagrees with the live
 system loses: check GitHub and the host before acting on it.
 
+
+## 2026-12-19 — design systems built (stage 4 of the plan)
+
+- **Read `docs/DESIGN-SYSTEMS-2026-12.md`.** Three systems on one structure:
+  Almanac (default), Mass Weed (the existing HUD, kept) and Greenhouse, each
+  light and dark with three accents, chosen from the palette button.
+  `web/gf/system.css` holds Almanac and Greenhouse; Mass Weed stays in
+  `mass-weed.css`. Designs: https://claude.ai/artifact/QjM5rV9xKjF6E4fRASjSdn.
+- Home (My Day) and the registers are redesigned; the rail and the other
+  screens are not yet. `skins.css` is gone.
+
+## 2026-12-19 — whole-application review, stage 2 started
+
+- **Read `docs/IMPROVEMENT-PLAN-2026-12.md`**: the review of the application as
+  one product, the six-stage plan, and the ownership map of stage 2.
+- **Owner instruction, 2026-12-19: do not restore the production containers now.**
+  Stage 1 of the plan is on hold. Production still has no WWF containers.
+- Stage 2 (one source of truth): eight register sections are filled from the
+  module that owns the record (`backend/app/api/linked.py`, tasks migration
+  **0079**). QP batch certification and Production line clearance are left as
+  registers on purpose — no module holds those records. PR #60.
+- Stage 3 (the person's day) is started: `GET /me/week` and a "This week" panel
+  on My Day; linked register sections refresh when a week is opened. The new
+  `/me` prefix is in `web/nginx.conf` — **the frontend image must be rebuilt
+  with the backend at the next deploy**, or the panel gets the SPA page.
+
 ## What happened on 2026-12-17
 
 The owner asked to bring WWF up to the standard of the department workbooks
