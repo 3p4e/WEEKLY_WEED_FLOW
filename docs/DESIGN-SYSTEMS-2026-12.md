@@ -178,3 +178,14 @@ Order of work:
   - Frontend tests: 837 pass.
   - Real-browser e2e tests: all pass (the QC rail test was updated for the new order).
   - Screenshots of QC certificates, samples, OOS and specifications looked right in all three systems.
+
+### Built 2026-12-19: sign-in and the phone top bar
+
+- **Sign-in:**
+  - **Theme:** the sign-in now uses the person's own design system. Before, it showed a random dark skin.
+  - **Card:** the old "Mass Weed · Secure Access" terminal (boot log, "Operator ID", "Passphrase", "Authenticate") is replaced by one plain card: "Sign in", "Username", "Password". The first sign-in asks the person to "Choose your password". Field ids and the sign-in wiring are unchanged.
+  - **Per-system look:** Almanac is a title-page card with a double rule and an offset shadow. Mass Weed is a cut-corner glass terminal that warps in. Greenhouse is a cushion card that springs up, with a jelly button.
+- **Phone top bar:** below 880px it now scrolls sideways instead of cutting controls off; the labels next to the New task and Voice icons drop off. No control was removed, because I could not confirm that language, module and look are reachable elsewhere on a phone.
+- **Checks:**
+  - Frontend tests: 837 pass.
+  - Real-browser e2e tests: the full run had one failure, the forced password change test looking for the old heading. It was updated, and the sign-in tests now pass (3 of 3). I did not re-run the full suite after that fix.

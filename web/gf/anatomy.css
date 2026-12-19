@@ -394,3 +394,70 @@
 :root[data-theme^="almanac"] .ana-pt { font-family: var(--k-font-head); font-size: 17px; font-weight: 600; padding-bottom: 6px; border-bottom: 1px solid var(--k-line); }
 :root[data-theme^="massweed"] .ana-pt { font-family: var(--k-font-head); font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--k-action-fg); }
 :root[data-theme^="greenhouse"] .ana-pt { font-family: 'Unbounded', var(--k-font-head); font-size: 15px; font-weight: 600; }
+
+/* ═════════════ SIGN-IN: each system's own first screen ═════════════ */
+/* Almanac: a title page. Paper, an ink leaf, a ruled card like a library slip. */
+:root[data-theme^="almanac"] .gf-entry { background: var(--k-bg); background-image: radial-gradient(rgba(120, 100, 60, .06) 1px, transparent 1px); background-size: 4px 4px; }
+:root[data-theme^="almanac"] .gf-atmos { background: radial-gradient(40% 32% at 50% 38%, rgba(var(--k-action-rgb), .10), transparent 70%); animation: none; }
+:root[data-theme^="almanac"] .gf-signin .gf-card { background: var(--k-surface); border: 1px solid var(--k-ink); border-radius: 2px; backdrop-filter: none;
+  box-shadow: 6px 6px 0 var(--k-surface-3); clip-path: none; }
+:root[data-theme^="almanac"] .gf-card-title { font-family: var(--k-font-head); font-size: 22px; font-weight: 600; color: var(--k-ink); border-bottom: 3px double var(--k-ink); padding-bottom: 8px; }
+:root[data-theme^="almanac"] .gf-in { background: transparent; border: 0; border-bottom: 1px solid var(--k-border); border-radius: 0; color: var(--k-ink); }
+:root[data-theme^="almanac"] .gf-in:focus { border-bottom: 2px solid var(--k-action); box-shadow: none; }
+:root[data-theme^="almanac"] .gf-btn { background: var(--k-action); color: var(--k-on-action); border-radius: 4px; box-shadow: 0 2px 0 var(--k-action-hover); }
+:root[data-theme^="almanac"] .gf-btn:active { transform: translateY(2px); box-shadow: none; }
+:root[data-theme^="almanac"] :is(.gf-name, .gf-tagline, .gf-enter, .gf-card-sub) { color: var(--k-ink-2); text-shadow: none; }
+:root[data-theme^="almanac"] .gf-name { font-family: var(--k-font-head); color: var(--k-ink); }
+:root[data-theme^="almanac"] .gf-lw.show .gf-signin .gf-card { animation: ds-alm-page 420ms var(--ds-ease-out) both; transform-origin: left center; }
+
+/* Mass Weed: a ship's access terminal. Glass card with cut corners that warps in, bracketed fields, a raised button. */
+:root[data-theme^="massweed"] .gf-entry { background: radial-gradient(900px 500px at 50% 30%, rgba(var(--k-action-rgb), .16), transparent 65%), var(--k-bg); }
+:root[data-theme^="massweed"] .gf-signin .gf-card { border-radius: 0; border: 0; background: color-mix(in srgb, var(--k-surface) 80%, transparent);
+  box-shadow: inset 0 0 0 1px var(--k-line), 0 0 40px rgba(var(--k-action-rgb), .15);
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px); }
+:root[data-theme^="massweed"] .gf-lw.show .gf-signin .gf-card { animation: ds-mw-warp 520ms var(--ds-ease-out) both; }
+:root[data-theme^="massweed"] .gf-card-title { font-family: var(--k-font-head); text-transform: uppercase; letter-spacing: .1em; font-size: 20px; color: var(--k-action-fg); }
+:root[data-theme^="massweed"] .gf-in { border-radius: 0; background: rgba(var(--k-action-rgb), .05); border: 1px solid var(--k-line); border-left: 3px solid var(--k-border); border-right: 3px solid var(--k-border); color: var(--k-ink); }
+:root[data-theme^="massweed"] .gf-in:focus { border-color: var(--k-action); box-shadow: 0 0 0 1px var(--k-action), 0 8px 24px -10px rgba(var(--k-action-rgb), .6); }
+:root[data-theme^="massweed"] .gf-btn { border-radius: 0; font-family: var(--k-font-head); text-transform: uppercase; letter-spacing: .14em; color: var(--k-on-action);
+  background: linear-gradient(180deg, var(--k-action-hover), var(--k-action)); box-shadow: 0 4px 0 var(--k-action-edge), 0 0 18px rgba(var(--k-action-rgb), .35);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); transition: transform 140ms var(--ds-ease-out); }
+:root[data-theme^="massweed"] .gf-btn:active { transform: translateY(3px); }
+:root[data-theme^="massweed"] .gf-tagline { font-family: var(--k-font-num); letter-spacing: .3em; color: var(--k-action); }
+
+/* Greenhouse: a sunny greenhouse. Soft gradient sky, a cushion card that bounces up, jelly button. */
+:root[data-theme^="greenhouse"] .gf-entry { background: radial-gradient(700px 500px at 80% 0%, rgba(var(--k-action-rgb), .18), transparent 65%),
+  radial-gradient(600px 420px at 0% 100%, rgba(242, 185, 92, .20), transparent 65%), var(--k-bg); }
+:root[data-theme^="greenhouse"] .gf-atmos { animation-duration: 8s; }
+:root[data-theme^="greenhouse"] .gf-signin .gf-card { border: 0; border-radius: 32px; background: var(--k-surface); backdrop-filter: none; clip-path: none;
+  box-shadow: 0 2px 4px rgba(23, 33, 20, .06), 0 30px 60px -24px rgba(23, 33, 20, .35); }
+:root[data-theme^="greenhouse"] .gf-lw.show .gf-signin .gf-card { animation: ds-gh-sheet 560ms var(--ds-spring) both; }
+:root[data-theme^="greenhouse"] .gf-card-title { font-family: 'Unbounded', var(--k-font-head); font-size: 20px; color: var(--k-ink); }
+:root[data-theme^="greenhouse"] .gf-in { border: 0; border-radius: 16px; background: var(--k-surface-2); color: var(--k-ink); box-shadow: inset 0 2px 4px rgba(23, 33, 20, .08); padding: 14px 16px; }
+:root[data-theme^="greenhouse"] .gf-in:focus { background: var(--k-surface); box-shadow: 0 0 0 4px rgba(var(--k-action-rgb), .25), inset 0 0 0 2px var(--k-action); }
+:root[data-theme^="greenhouse"] .gf-btn { border-radius: 999px; padding: 15px; color: var(--k-on-action);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--k-action) 80%, #fff), var(--k-action)); box-shadow: 0 4px 0 var(--k-action-hover), 0 10px 20px -8px rgba(var(--k-action-rgb), .6);
+  transition: transform 220ms var(--ds-spring); }
+:root[data-theme^="greenhouse"] .gf-btn:active { transform: translateY(3px) scale(1.04, .94); box-shadow: none; }
+:root[data-theme^="greenhouse"] :is(.gf-name, .gf-tagline, .gf-enter, .gf-card-sub) { color: var(--k-ink-2); text-shadow: none; }
+:root[data-theme^="greenhouse"] .gf-name { font-family: 'Unbounded', var(--k-font-head); color: var(--k-ink); }
+:root:is([data-theme="almanac"], [data-theme="greenhouse"], [data-theme="massweed-light"]) .gf-in::placeholder { color: var(--k-ink-4); }
+/* the sign-in card's labels and spacing, for every system */
+.gf-signin .gf-card { width: 380px; transform: none; }
+.gf-signin .gf-lbl { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin: 4px 0 6px; }
+.gf-signin .gf-btn { margin-top: 10px; min-height: 46px; }
+:root[data-theme^="massweed"] .gf-signin .gf-lbl { font-family: var(--k-font-num); font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--k-action); }
+:root[data-theme^="almanac"] .gf-signin .gf-lbl { font-family: var(--k-font-head); font-variant: small-caps; text-transform: lowercase; letter-spacing: .06em; font-size: 14px; }
+
+/* ═════════════ PHONE TOP BAR (≤ 880px): nothing is cut off, in any system ═════════════
+   The bar keeps every control and scrolls sideways when they do not fit;
+   the text labels next to the icons drop off first. */
+@media (max-width: 880px) {
+  :root .header { overflow-x: auto; overflow-y: hidden; gap: 6px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  :root .header::-webkit-scrollbar { display: none; }
+  :root .header .search { flex: 1 0 150px; min-width: 150px; width: auto; }
+  :root .header :is(.btn, .icon-btn, .lang-toggle, #header-avatar, .hamburger) { flex: 0 0 auto; }
+  :root .header :is(#newtask-btn, #voice-btn) { padding: 0 10px; min-width: 40px; }
+  :root .header :is(#newtask-label, #voice-btn-label) { display: none; }
+  :root .header .lang-toggle { display: inline-flex; }
+}
