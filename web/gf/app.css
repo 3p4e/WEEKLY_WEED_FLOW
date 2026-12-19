@@ -1136,7 +1136,8 @@ body.demo-on .main{padding-bottom:56px}
 
 /* ── Facility board (owner's facility.html): room cells + strain rows ───── */
 .fac-map{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
-.fac-room{display:flex;flex-direction:column;min-height:120px;padding:12px 14px;cursor:pointer;
+.fac-map > .fac-room{position:relative;   /* views.css positions .fac-room absolutely for the floor-plan map; in this list it must flow */
+  display:flex;flex-direction:column;min-height:120px;padding:12px 14px;cursor:pointer;
   background:var(--surface);border:1px solid var(--line);border-radius:12px;
   transition:border-color .16s ease,box-shadow .16s ease}
 .fac-room:hover{border-color:var(--border-strong);box-shadow:var(--sh-1)}

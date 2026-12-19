@@ -215,3 +215,12 @@ Order of work:
 - **Checks:**
   - Frontend tests: 838 pass.
   - Real-browser e2e tests: see the commit for this change.
+
+### Checked 2026-12-19: the floor screens with data (cultivation manager)
+
+The floor screens were seeded with three rooms, two cultivars, three batches, a dried harvest lot and three irrigation feeds, then checked as a cultivation manager in all three systems. Cultivation, Harvest and Irrigation looked right. Two bugs turned up:
+
+- **Facility room list showed only one room.** `views.css` positions `.fac-room` absolutely for the floor-plan map, and the room list reuses that class, so every card was stacked on the same spot. The old Mass Weed styles had hidden this. Fix: `.fac-map > .fac-room { position: relative }` in `app.css`. The floor-plan map (`.fac-stage`) is not affected.
+- **Irrigation readings could show float noise** such as 6.1000000000000005. They now display rounded to two decimals.
+
+Frontend tests pass.

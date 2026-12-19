@@ -45,7 +45,7 @@
   // real, in-range value. Same rule the record itself keeps (blank = not
   // measured).
   const rdg = (label, v, unit) => v == null ? '' :
-    `<span class="mw-attr" style="--mw-acc:#2FD9D9">${label} <b>${GF.esc(String(v))}${unit || ''}</b></span>`;
+    `<span class="mw-attr" style="--mw-acc:#2FD9D9">${label} <b>${GF.esc(String(typeof v === "number" ? +v.toFixed(2) : v))}${unit || ''}</b></span>`;
   const feedRow = (f) => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--line)">
       <span style="min-width:150px;font-size:13px">${GF.esc(f.room_name || '—')}${
         f.batch_code ? ` · <span style="color:var(--ink-3)">${GF.esc(f.batch_code)}</span>` : ''}</span>
