@@ -461,3 +461,31 @@
   :root .header :is(#newtask-label, #voice-btn-label) { display: none; }
   :root .header .lang-toggle { display: inline-flex; }
 }
+
+/* "This week so far" on the home screen */
+.gf-progress { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; margin: 10px 0 14px; }
+.gf-progress .l { font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
+.gf-progress .p { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+:root[data-theme^="massweed"] .gf-progress .p { font-family: var(--k-font-num); color: var(--k-action-fg); text-shadow: 0 0 12px rgba(var(--k-action-rgb), .5); }
+:root[data-theme^="massweed"] .gf-progress .l { font-family: var(--k-font-num); font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--k-action); }
+:root[data-theme^="almanac"] .gf-progress .ds-seg { gap: 0; height: 6px; border: 1px solid var(--k-ink); }
+:root[data-theme^="almanac"] .gf-progress .ds-seg span { transform: none; background: transparent; box-shadow: none; }
+:root[data-theme^="almanac"] .gf-progress .ds-seg span.on { background: var(--k-ink); box-shadow: none; animation-name: ds-alm-settle; }
+:root[data-theme^="almanac"] .gf-progress .p { font-family: var(--k-font-head); }
+:root[data-theme^="greenhouse"] .gf-progress .p { font-family: 'Unbounded', var(--k-font-head); color: var(--k-action-fg); }
+
+/* registers: one section at a time */
+#registers-view[data-one] .reg-sec[id^="reg-sec-"]:not(.gf-focus) { display: none; }
+#registers-view[data-one] .reg-sec.gf-focus { animation: ds-alm-settle 300ms var(--ds-ease-out) both; }
+.gf-secbar .gf-one { margin-left: auto; border-style: dashed; }
+.gf-secbar .gf-one[aria-pressed="true"] { border-style: solid; background: var(--primary-soft); color: var(--primary-fg, var(--primary)); }
+.gf-secbar [data-sec][aria-current] { border-color: var(--primary); box-shadow: inset 0 -2px 0 var(--primary); }
+:root[data-theme^="massweed"] .gf-secbar [data-sec][aria-current] { background: var(--k-action); color: var(--k-on-action); box-shadow: 0 0 14px rgba(var(--k-action-rgb), .5); }
+:root[data-theme^="greenhouse"] .gf-secbar [data-sec][aria-current] { background: var(--k-action); color: var(--k-on-action); box-shadow: 0 3px 0 var(--k-action-hover); }
+
+/* rail group labels: beat the shared rules (system.css) and the old hairline (app.css) */
+:root[data-theme^="massweed"] #nav .nav-group { display: flex; align-items: center; gap: 8px; text-transform: uppercase; font-family: var(--k-font-num);
+  font-size: 9.5px; letter-spacing: .22em; color: var(--k-action); padding: 14px 14px 4px; }
+:root[data-theme^="massweed"] #nav .nav-group::before { position: static; left: auto; right: auto; top: auto; width: 8px; height: 8px; flex: 0 0 8px; opacity: 1; }
+:root[data-theme^="almanac"] #nav .nav-group::before, :root[data-theme^="greenhouse"] #nav .nav-group::before { content: none; }
+:root[data-theme^="greenhouse"] #nav .nav-group { text-transform: none; letter-spacing: .02em; font-size: 12px; font-weight: 800; }

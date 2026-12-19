@@ -249,11 +249,35 @@ function secBar(sections) {
     const state = open ? 'open' : n ? 'ok' : '';
     return `<button type="button" data-sec="${GF.esc(s.key)}" onclick="GF.WWF.regJump('${GF.esc(s.key)}')"><i class="${state}" aria-hidden="true"></i>${GF.esc(AL(s.title, s.title_mk || s.title))}${open
       ? ` <b style="color:var(--red)">${open} ${AL('open', 'отворени')}</b>` : n ? ` <span style="color:var(--ink-3)">${n}</span>` : ''}</button>`;
-  }).join('')}</nav>`;
+  }).join('')}<button type="button" class="gf-one" data-one-toggle aria-pressed="${oneAtATime() ? 'true' : 'false'}" onclick="GF.WWF.regOneToggle()">${AL('One section at a time', 'Еден дел наеднаш')}</button></nav>`;
 }
-GF.WWF.regJump = (key) => { const el = document.getElementById('reg-sec-' + key); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+// "One section at a time" (2026-12-19): the section bar shows a single section
+// instead of the whole week, so a long register is a short form. The choice is
+// remembered per browser; the bar's buttons then switch sections.
+const oneAtATime = () => { try { return localStorage.getItem('gf_reg_one') === '1'; } catch (e) { return false; } };
+function applyOne(key) {
+  const view = document.getElementById('registers-view'); if (!view) return;
+  const secs = [...view.querySelectorAll('.reg-sec[id^="reg-sec-"]')];
+  const on = oneAtATime() && secs.length > 2;
+  if (!on) { view.removeAttribute('data-one'); secs.forEach(x => x.classList.remove('gf-focus')); view.querySelectorAll('.gf-secbar [data-sec]').forEach(b => b.removeAttribute('aria-current')); return; }
+  const want = key || st.focus || (secs[0] && secs[0].id.slice(8));
+  st.focus = want;
+  view.setAttribute('data-one', want);
+  secs.forEach(x => x.classList.toggle('gf-focus', x.id === 'reg-sec-' + want));
+  view.querySelectorAll('.gf-secbar [data-sec]').forEach(b => b.toggleAttribute('aria-current', b.dataset.sec === want));
+}
+GF.WWF.regOneToggle = () => {
+  try { localStorage.setItem('gf_reg_one', oneAtATime() ? '0' : '1'); } catch (e) {}
+  const b = document.querySelector('[data-one-toggle]'); if (b) b.setAttribute('aria-pressed', oneAtATime() ? 'true' : 'false');
+  applyOne();
+};
+GF.WWF.regJump = (key) => {
+  if (oneAtATime()) { applyOne(key); return; }
+  const el = document.getElementById('reg-sec-' + key); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
 
 GF.views.registers = function () {
+  setTimeout(() => applyOne(), 0);   // keep the chosen section after every redraw
   if (!st.data && !st.busy && !st.err) setTimeout(GF.WWF.regLoad, 0);
   const d = st.data;
   const deptOpts = (st.depts || []).map(x =>

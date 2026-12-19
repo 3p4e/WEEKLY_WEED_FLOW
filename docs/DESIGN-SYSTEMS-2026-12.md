@@ -189,3 +189,16 @@ Order of work:
 - **Checks:**
   - Frontend tests: 837 pass.
   - Real-browser e2e tests: the full run had one failure, the forced password change test looking for the old heading. It was updated, and the sign-in tests now pass (3 of 3). I did not re-run the full suite after that fix.
+
+### Built 2026-12-19: home progress, registers one section at a time, rail labels
+
+- **Home: "This week so far" bar.** It shows the share of the weekly report's steps that are done, above the steps. Mass Weed draws slanted glowing blocks with an Orbitron percentage; Almanac draws a thin ink bar; Greenhouse draws rounded pills.
+- **Registers: "One section at a time".** A toggle at the end of the section bar shows a single section, and the bar's buttons switch between sections. The choice is remembered in the browser (`gf_reg_one`). With it off, the buttons scroll to the section as before.
+- **Rail group labels** now render in each system's own style. The old hairline rule in `app.css` and the shared rules had been overriding them.
+- **Checks:**
+  - Frontend tests: 837 pass.
+  - Real-browser e2e tests: 21 pass, 2 skipped on purpose.
+- **Still open:**
+  - a "before you sign" summary on the sign-off screen (the test data has nothing waiting for a signature, so it is not drawn yet);
+  - chart and department colours per system;
+  - a style pass over the remaining module screens (floor, audit, analytics).

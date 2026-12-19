@@ -133,7 +133,13 @@
         : r.mine ? `<button class="btn btn-sm btn-primary" data-mw-act="sign" onclick="GF.setView('signoffs')">${AL('Sign your line', 'Потпишете го вашиот ред')}</button>`
         : r.next ? `<span style="font-size:12px;color:var(--ink-3)">${AL('Waiting for', 'Се чека')}: ${GF.esc(who((r.steps.find(x => x.step === r.next) || {}).label))}</span>`
         : `<span style="font-size:12px;color:var(--green)">✓ ${AL('This week\'s report is complete', 'Извештајот за оваа недела е завршен')}</span>`;
-      steps = `<ol class="gf-steps">${list.map((x, i) => `
+      // "This week so far": the share of the report's steps that are done, as a
+      // segmented bar each design system draws its own way (gf/anatomy.css .ds-seg).
+      const doneN = list.filter(x => x.done).length;
+      const pct = Math.round(100 * doneN / list.length);
+      const bar = `<div class="gf-progress" id="md-progress"><span class="l">${AL('This week so far', 'Оваа недела досега')}</span>
+          <div class="ds-seg" data-n="${Math.round(20 * doneN / list.length)}"></div><span class="p">${pct}%</span></div>`;
+      steps = bar + `<ol class="gf-steps">${list.map((x, i) => `
           <li class="gf-step" data-done="${x.done ? 1 : 0}" data-next="${x.next && !x.done ? 1 : 0}"><span class="dot" aria-hidden="true">${x.done ? '✓' : i + 1}</span>
             <span><span class="t">${x.t}</span><br><span class="s">${x.next && !x.done ? AL('Your turn', 'Ваш ред') + (x.sub ? ' · ' + x.sub : '') : (x.sub || '')}</span></span>
           </li>`).join('')}</ol>
