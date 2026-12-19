@@ -243,3 +243,16 @@ The map's ground used to be a fixed near-black in every system. The room boxes a
 - audit readiness, decisions, workload, the executive overview and the executive report.
 
 All of them render in each system's style, with nothing unstyled or broken, except the department home. Its "Due this week" (and other queue) task cards were narrow, grey and cramped, because the full-width task row was squeezed into 230px columns. They now use 320px columns and each system's own card style.
+
+### Checked 2026-12-19: screens with real data (demo mode)
+
+The built-in demo (`POST /demo/start`, the same path a visitor takes) fills the QC screens (specifications, samples, certificates, out-of-spec investigations, water tests, custody, sampling requests), plus tasks, rooms and batches. Sixteen screens were screenshotted with that data in all three systems:
+- QC: certificates, specifications, samples, OOS & CAPA, water/stability, custody, register, genealogy;
+- inbox, board, timeline, approvals;
+- cultivation, facility, analytics, dashboard.
+
+Two kinds of part had been styled only in the retired `mass-weed.css`, so they appeared bare in the new systems:
+- **QC record tables (`.qcp-table`):** no cell padding, so values ran together, for example "PP-COA-2026-9001SP-042ICOA".
+- **Small range and filter tabs (`.ntf-tab`)**, such as Analytics' 4 / 8 / 12 weeks.
+
+Both now have a base style and each system's own look.

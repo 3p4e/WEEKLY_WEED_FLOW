@@ -521,3 +521,20 @@
 :root[data-theme^="massweed"] .dh-grid .mw-tcard { background: color-mix(in srgb, var(--k-surface) 82%, transparent); box-shadow: inset 0 0 0 1px var(--k-line);
   clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
 :root[data-theme^="greenhouse"] .dh-grid .mw-tcard { border: 0; border-radius: 20px; clip-path: none; box-shadow: 0 1px 2px rgba(23, 33, 20, .06), 0 10px 24px -14px rgba(23, 33, 20, .3); }
+
+/* QC record tables (qcp-table) and the small range/filter tabs (ntf-tab): these were
+   styled only in the retired mass-weed.css, so the new systems drew them bare. */
+.qcp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.qcp-table :is(th, td) { padding: 8px 10px; text-align: left; vertical-align: middle; white-space: nowrap; }
+.qcp-table td { border-bottom: 1px solid var(--line-2); }
+.qcp-table th { font-size: 11.5px; color: var(--ink-3); border-bottom: 1px solid var(--line); }
+.ntf-tab { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; margin-right: 6px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; border-radius: var(--k-radius-sm, 8px); }
+.ntf-tab.on { background: var(--primary); border-color: var(--primary); color: var(--text-on-primary); }
+:root[data-theme^="almanac"] .ntf-tab { border-radius: 2px; background: transparent; border: 0; border-bottom: 2px solid transparent; }
+:root[data-theme^="almanac"] .ntf-tab.on { background: transparent; color: var(--k-ink); border-bottom-color: var(--k-ink); }
+:root[data-theme^="massweed"] .ntf-tab { border-radius: 0; font-family: var(--k-font-head); text-transform: uppercase; letter-spacing: .1em;
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); padding: 0 16px; background: rgba(var(--k-action-rgb), .06); }
+:root[data-theme^="massweed"] .ntf-tab.on { color: var(--k-on-action); box-shadow: 0 0 14px rgba(var(--k-action-rgb), .5); }
+:root[data-theme^="greenhouse"] .ntf-tab { border-radius: 999px; border: 0; background: var(--k-surface-2); }
+:root[data-theme^="greenhouse"] .ntf-tab.on { background: var(--k-action); color: var(--k-on-action); box-shadow: 0 3px 0 var(--k-action-hover); }
