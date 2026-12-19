@@ -278,7 +278,7 @@ GF.WWF = GF.WWF || {};
       // way the logged-in app reflects the remembered choice, not the splash's
       // random one.
       try {
-        const saved = localStorage.getItem('gf_theme') || 'ds-ledger';   // the default design system (index.html)
+        const saved = localStorage.getItem('gf_theme') || 'mass-weed';
         // A valid saved skin is re-applied without touching storage. An invalid
         // one (retired/corrupt/legacy id the pre-paint boot applied verbatim,
         // matching no CSS) is HEALED: setTheme falls back to mass-weed and — by

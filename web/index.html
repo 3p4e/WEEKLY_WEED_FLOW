@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="ds-ledger">
+<html lang="en" data-theme="mass-weed">
 <head>
   <!-- Set the real theme before any CSS paints — reading it later (after
        stylesheets load) would flash the wrong theme for a light-mode user. -->
@@ -18,17 +18,8 @@
        brightness by landing on Cool Mist; everything else lands on the HUD. */
     var CORE=['mass-weed','mass-weed-light'];
     var LIGHT=['light','amber-glow-light','aurora-light','azure-silence-light','blush-slate-light','console-horizon-light','jade-matrix-light','jade-mint-light','kawaii','miami-neon-light','playlist-mint-light','retro-98','steel-mist-light','winter-blush-light'];
-    /* DESIGN SYSTEMS (owner decision 2026-12-19, docs/DESIGN-SYSTEMS-2026-12.md):
-       Ledger, Greenhouse and Console, each light and dark (gf/ds.css). Ledger
-       is the default. Once per browser (gf_ds) a saved Mass Weed look moves to
-       Ledger of the same brightness; Mass Weed stays selectable afterwards. */
-    var DS=['ds-ledger','ds-ledger-dark','ds-greenhouse','ds-greenhouse-dark','ds-console','ds-console-light'];
     var t=localStorage.getItem('gf_theme');
-    if(!localStorage.getItem('gf_ds')){
-      t=(t&&t!=='mass-weed-light'&&LIGHT.indexOf(t)<0)?'ds-ledger-dark':'ds-ledger';
-      try{localStorage.setItem('gf_theme',t);localStorage.setItem('gf_ds','1');}catch(e){}
-    }
-    if(t&&CORE.indexOf(t)<0&&DS.indexOf(t)<0){t=LIGHT.indexOf(t)<0?'mass-weed':'mass-weed-light';try{localStorage.setItem('gf_theme',t);}catch(e){}}
+    if(t&&CORE.indexOf(t)<0){t=LIGHT.indexOf(t)<0?'mass-weed':'mass-weed-light';try{localStorage.setItem('gf_theme',t);}catch(e){}}
     if(t){var r=document.documentElement;r.dataset.theme=t;r.removeAttribute('data-skin-carbon');}
     /* Mass Weed hue scheme (design mw-i18n.js: ONE identity, MANY hues).
        Orthogonal to gf_theme: it only re-hues the two mass-weed themes, so it
@@ -52,13 +43,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="gf/app.css">
+  <link rel="stylesheet" href="gf/skins.css">
   <link rel="stylesheet" href="gf/brand.css">
   <link rel="stylesheet" href="gf/mobile.css">
   <link rel="stylesheet" href="gf/views.css">
   <link rel="stylesheet" href="gf/leaf-fx.css">
   <link rel="stylesheet" href="gf/entry.css">
   <link rel="stylesheet" href="gf/mass-weed.css">
-  <link rel="stylesheet" href="gf/ds.css">
 </head>
 <body>
 <div id="app">

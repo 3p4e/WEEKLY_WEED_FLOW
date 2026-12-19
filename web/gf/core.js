@@ -505,8 +505,7 @@ GF.setLang = (l) => { GF.state.lang = l; localStorage.setItem('gf_lang', l); GF.
 // one row here; the 3D leaf auto-derives its colour from the active tokens.
 // Core (non-Carbon) skins: their full derived-token sets live in app.css /
 // mass-weed.css, so they never carry the data-skin-carbon marker.
-GF.THEME_CORE = { 'mass-weed': 1, 'mass-weed-light': 1,
-  'ds-ledger': 1, 'ds-ledger-dark': 1, 'ds-greenhouse': 1, 'ds-greenhouse-dark': 1, 'ds-console': 1, 'ds-console-light': 1 };
+GF.THEME_CORE = { 'mass-weed': 1, 'mass-weed-light': 1 };
 GF.THEMES = [
   // EXCLUSIVE MASS WEED (owner directive 2026-07-31): the app has ONE visual
   // identity — the Mass Weed HUD — as a dark and a daylight variant, re-huable
@@ -516,20 +515,6 @@ GF.THEMES = [
   // index.html boot script mirrors it before first paint).
   { id: 'mass-weed',       name: 'Mass Weed',             group: 'dark' },
   { id: 'mass-weed-light', name: 'Mass Weed · Cool Mist', group: 'light' },
-  // DESIGN SYSTEMS (owner decision 2026-12-19, docs/DESIGN-SYSTEMS-2026-12.md; gf/ds.css).
-  // `system` groups the two modes of one system in the picker; Ledger is the default.
-  { id: 'ds-ledger',          name: 'Ledger',             group: 'light', system: 'ledger' },
-  { id: 'ds-ledger-dark',     name: 'Ledger · dark',      group: 'dark',  system: 'ledger' },
-  { id: 'ds-greenhouse',      name: 'Greenhouse',         group: 'light', system: 'greenhouse' },
-  { id: 'ds-greenhouse-dark', name: 'Greenhouse · dark',  group: 'dark',  system: 'greenhouse' },
-  { id: 'ds-console',         name: 'Console',            group: 'dark',  system: 'console' },
-  { id: 'ds-console-light',   name: 'Console · light',    group: 'light', system: 'console' },
-];
-// What each design system is for — shown in the picker, so the choice is not a guess.
-GF.DESIGN_SYSTEMS = [
-  { id: 'ledger', en: 'Ledger', mk: 'Ledger', sub_en: 'Calm and neutral — records first. The default.', sub_mk: 'Мирен и неутрален — записите на прво место. Стандарден.' },
-  { id: 'greenhouse', en: 'Greenhouse', mk: 'Greenhouse', sub_en: 'Warm, rounded, larger text and buttons — tablets on the floor.', sub_mk: 'Топол, заоблен, поголем текст и копчиња — таблети во погон.' },
-  { id: 'console', en: 'Console', mk: 'Console', sub_en: 'Dense and squared, numbers in a fixed-width face — desks and wall screens.', sub_mk: 'Густ и аголен, бројки со фиксна ширина — работни места и ѕидни екрани.' },
 ];
 // Retired-theme healing: light-family ids keep their brightness on Cool Mist;
 // every other retired/unknown id lands on the dark HUD.
@@ -562,9 +547,7 @@ GF.setTheme = (name, opts) => {
   // noPersist: apply the skin to the DOM WITHOUT recording it as the user's
   // saved preference — the splash/login screen showcases a random skin each
   // load but must never overwrite the real skin the user picked in the app.
-  // A persisted choice also marks the one-time move to the design systems as done (gf_ds, index.html):
-  // without it a person who chose Mass Weed in a fresh browser would be moved to Ledger on the next load.
-  if (!(opts && opts.noPersist)) { try { localStorage.setItem('gf_theme', name); localStorage.setItem('gf_ds', '1'); } catch (e) {} }
+  if (!(opts && opts.noPersist)) { try { localStorage.setItem('gf_theme', name); } catch (e) {} }
   GF.syncThemeBtn();
   // Re-tint the 3D leaf logos to the new skin's tokens, in place.
   if (GF.leafFX && GF.leafFX.retintAll) GF.leafFX.retintAll(name);
@@ -616,11 +599,8 @@ GF.openThemePicker = () => {
       <div class="modal-head"><h3>${GF.state.lang === 'mk' ? 'Тема / изглед' : 'Theme / skin'}</h3>
         <button class="btn-ghost" onclick="GF.closeModal('gf-theme-modal')"><svg class="icon" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
       <div class="modal-body">
-        ${GF.DESIGN_SYSTEMS.map(d => `<div class="theme-group-lbl" style="margin-top:10px">${GF.esc(GF.state.lang === 'mk' ? d.mk : d.en)}</div>
-          <div style="font-size:12.5px;color:var(--ink-3);margin:0 2px 6px">${GF.esc(GF.state.lang === 'mk' ? d.sub_mk : d.sub_en)}</div>
-          <div class="theme-grid">${GF.THEMES.filter(t => t.system === d.id).map(chip).join('')}</div>`).join('')}
-        <div class="theme-group-lbl" style="margin-top:14px">${GF.state.lang === 'mk' ? 'Претходен изглед' : 'Previous look'}</div>
-        <div class="theme-grid">${GF.THEMES.filter(t => !t.system).map(chip).join('')}</div>${hueRow}
+        <div class="theme-group-lbl">${GF.state.lang === 'mk' ? 'Темни' : 'Dark'}</div>${grid('dark')}
+        <div class="theme-group-lbl" style="margin-top:14px">${GF.state.lang === 'mk' ? 'Светли' : 'Light'}</div>${grid('light')}${hueRow}
       </div>
     </div>`;
   GF.openModal('gf-theme-modal');
