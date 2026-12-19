@@ -96,13 +96,15 @@
     const x = w.executive;
     if (x) {
       const late = (x.not_submitted || []).map(d => GF.esc(AL(d.name, d.name_mk || d.name))).join(', ');
+      const overdue = (x.late || []).map(d => GF.esc(AL(d.name, d.name_mk || d.name))).join(', ');   // deadline passed
       exec = `<div id="mw-exec" style="margin-top:8px;font-size:12.5px;color:var(--ink-2)">
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <span><b>${x.submitted}</b> / ${x.departments} ${AL('departments have submitted', 'сектори поднеле')} · <b>${x.approved}</b> ${AL('approved', 'одобрени')}</span>
             ${x.undecided ? `<button class="btn btn-sm" data-mw="decisions" style="border-color:var(--amber);color:var(--amber)" onclick="GF.setView('decisions')"><b>${x.undecided}</b> ${AL('requests waiting for a decision', 'барања чекаат одлука')}</button>` : ''}
             <button class="btn btn-sm" data-mw-act="execreport" onclick="GF.setView('execreport')">${AL('Open the executive report', 'Отвори го извршниот извештај')}</button>
           </div>
-          ${late ? `<div style="margin-top:4px;color:var(--ink-3)">${AL('Not submitted yet', 'Сè уште не поднеле')}: ${late}</div>` : ''}
+          ${late && !(x.late_is_this_week && overdue) ? `<div style="margin-top:4px;color:var(--ink-3)">${AL('Not submitted yet', 'Сè уште не поднеле')}: ${late}</div>` : ''}
+          ${overdue ? `<div id="mw-exec-late" style="margin-top:4px;color:var(--red);font-weight:600">${AL('Late', 'Доцнат')} (${GF.esc(x.late_week)}): ${overdue}</div>` : ''}
         </div>`;
     }
     let steps = '';
@@ -127,6 +129,10 @@
             <div style="font-size:11px;color:var(--ink-3);min-height:14px">${x.sub || ''}</div>
           </div>`).join('')}</div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${action}</div>`;
+      // Friday 14:00 has passed without a submitted report: this week's, or last week's still open
+      if (r.late) steps = `<div id="mw-late" style="margin-top:8px;color:var(--red);font-weight:600;font-size:12.5px">⚠ ${AL('This week\'s report is late — it was due on Friday by 14:00', 'Извештајот за оваа недела доцни — рокот беше петок до 14:00')}</div>` + steps;
+      else if (r.last_week) steps = `<div id="mw-late" style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--red);font-weight:600;font-size:12.5px">⚠ ${AL(`Last week's report (${r.last_week.period}) was not submitted`, `Извештајот од минатата недела (${r.last_week.period}) не е поднесен`)}
+          <button class="btn btn-sm" data-mw-act="lastweek" onclick="GF.setView('report')">${AL('Open the report', 'Отвори го извештајот')}</button></div>` + steps;
     }
     if (!chips && !steps && !exec) return '';
     return `<div class="panel" id="md-week" style="margin-bottom:12px">

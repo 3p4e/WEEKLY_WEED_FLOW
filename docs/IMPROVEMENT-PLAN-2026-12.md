@@ -260,11 +260,38 @@ needs to know what people actually open, which the application does not record.
   feared an empty list of sign-off lines in the notification, but the reopen
   answers 409 for such a document before anything is changed.
 
+### Late reports (same day)
+
+- **The rule** (`app/reportscan.py`): a report is late when Friday 14:00,
+  facility time, has passed and it is not submitted (its first line signed).
+  `due_week()` gives the report week whose deadline passed most recently — this
+  week from Friday 14:00, the week before until then.
+- **The panel**: a manager sees "This week's report is late" in red from Friday
+  14:00, and from Saturday "Last week's report was not submitted" with a button
+  to the report, until it is submitted. An executive sees the late departments
+  in red, named with the week.
+- **One notification per department and week** (verb `report_late`): whoever
+  prepares the department's report is told. The scheduler calls the scan on
+  every tick (half-hourly), so it arrives within the half hour; the scan checks
+  the events it already wrote, so a restart or a read inbox never repeats it.
+- Only departments that report are scanned: weekly register sections and three
+  sign-off lines. An organisation that does not use the registers gets nothing.
+- A department that has never reported shows "last week not submitted" in its
+  first week. That is true, and it stops with the first submitted report.
+- Checks: a new backend test stands on the Friday at 13:59 and at 14:00 (panel
+  flags, the executive list, 8 managers told once, none on the second run, the
+  submitted department not told); a new frontend test; 832 frontend tests; 24
+  backend tests across my week, the scheduler helpers, sign-off, executive loop
+  and linked. Not run for this change: the real-browser suite and the full
+  backend suite. The scheduler hook itself is exercised only by reading: there
+  is no running scheduler here.
+- Second-opinion review by `qwen/qwen4-35b-a3b`: one finding, wrong — it guessed
+  `report_window` returns a Monday; it returns (Saturday, Friday), and the
+  boundary cases are asserted in the test.
+
 ### Next in stage 3
 
 1. E-mail as a second channel — needs a mail server and an owner decision on
    which events deserve an e-mail.
 2. Record which screens each role opens (counts only, no content), so the next
    cut of the rail is made on evidence.
-3. "Late" after the deadline: today the panel says who has not submitted; after
-   Friday 14:00 it should say so in red and notify the manager once.

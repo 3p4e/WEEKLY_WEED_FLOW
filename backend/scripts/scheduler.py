@@ -34,7 +34,7 @@ import httpx  # noqa: E402
 import planner_prompts  # noqa: E402
 import weekly_snapshot as snap  # noqa: E402
 
-from app import duescan  # noqa: E402  (app pools; init_pools() runs in main)
+from app import duescan, reportscan  # noqa: E402  (app pools; init_pools() runs in main)
 from app.config import settings  # noqa: E402
 from app.db import init_pools  # noqa: E402
 
@@ -183,6 +183,14 @@ async def main():
                 last_due_scan = local.date()
             except Exception as e:
                 snap.log(f"due scan failed: {type(e).__name__}: {e}")
+        # Late department reports (Friday 14:00, facility time): on every tick, so a manager
+        # is told within the half hour; reportscan tells a department once per week.
+        try:
+            told = await reportscan.run_all(datetime.now(timezone.utc))
+            if told:
+                snap.log(f"late reports: {told} department(s) told")
+        except Exception as e:
+            snap.log(f"late report scan failed: {type(e).__name__}: {e}")
 
     await due_tick()
     _beat()

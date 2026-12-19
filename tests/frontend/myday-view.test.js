@@ -163,3 +163,27 @@ test('This week for an executive: submitted and approved, who has not submitted,
   assert.doesNotMatch(done, /data-mw="decisions"|Not submitted yet/);
   h.close();
 });
+
+test('This week: a late report is said in red, for the manager and for the executive', () => {
+  const h = loadMyday();
+  const { GF } = h;
+  const rep = Object.assign({}, WEEK.report, { status: 'draft', next: 'prepared', mine: true });
+  GF.WWF._myday.week = Object.assign({}, WEEK, { report: Object.assign({}, rep, { late: true }) });
+  assert.match(GF.WWF.weekPanel(), /id="mw-late"[^>]*>⚠ This week's report is late/);
+  GF.WWF._myday.week = Object.assign({}, WEEK, { report: Object.assign({}, rep, {
+    late: false, last_week: { period: '2026-W30', status: 'none', document_id: null } }) });
+  const last = GF.WWF.weekPanel();
+  assert.match(last, /Last week's report \(2026-W30\) was not submitted/);
+  assert.match(last, /data-mw-act="lastweek"/);
+  GF.WWF._myday.week = Object.assign({}, WEEK, { report: Object.assign({}, rep, { late: false, last_week: null }) });
+  assert.doesNotMatch(GF.WWF.weekPanel(), /id="mw-late"/);
+  // executive: after the deadline the late list replaces "not submitted yet" for the same week
+  const dep = [{ department_id: 'a', name: 'Procurement', name_mk: 'Набавки', status: 'none' }];
+  GF.WWF._myday.week = { deadline: '2026-07-31', tasks: { overdue: 0, blocked: 0, due_today: 0 }, signatures: [], report: null,
+    executive: { departments: 9, submitted: 8, approved: 2, undecided: 0, not_submitted: dep,
+                 late: dep, late_week: '2026-W31', late_is_this_week: true } };
+  const ex = GF.WWF.weekPanel();
+  assert.match(ex, /id="mw-exec-late"[^>]*>Late \(2026-W31\): Procurement/);
+  assert.doesNotMatch(ex, /Not submitted yet/);
+  h.close();
+});

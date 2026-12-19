@@ -93,3 +93,58 @@ async def test_my_week_for_a_manager_a_signer_and_an_operator(client, admin_head
     assert (await client.get("/me/week", headers=qc_h)).json()["report"]["status"] == "draft"
 
     assert (await client.get("/me/week")).status_code == 401
+
+
+async def test_late_reports_the_panel_and_one_notification_per_week(client, admin_headers, org, monkeypatch):
+    """Friday 14:00 passes without a submitted report: the panel says so, the
+    manager is told once, the executive sees who is late; submitting clears it."""
+    from datetime import datetime, time
+
+    from app import reportscan
+    from app.api import myweek
+    from app.api.weekwindow import report_window
+    from app.worktime import TZ
+
+    h = admin_headers
+    await client.post("/workbook/departments/sync", headers=h)
+    await client.post("/registers/sections/sync", headers=h)
+    depts = {d["code"]: d["department_id"] for d in (await client.get("/workbook/departments", headers=h)).json()}
+    qc_h, _ = await _person(client, h, "QC_MGR", depts["qc"])
+    wh_h, _ = await _person(client, h, "WH_MGR", depts["logistics"])
+    ceo_h, _ = await _person(client, h, "CEO")
+    admin = {"id": org["admin_id"], "org_id": org["org_id"], "role": "ADMIN"}
+    sat, fri = report_window(facility_today())
+    before = datetime.combine(fri, time(13, 59), tzinfo=TZ)
+    after = datetime.combine(fri, time(14, 0), tzinfo=TZ)
+    assert reportscan.due_week(before) == sat - timedelta(days=7) and reportscan.due_week(after) == sat
+
+    # QC compiles and submits this week's report; Warehouse does not
+    r = await client.post("/reports/documents/compile", json={
+        "kind": "report", "ref_date": facility_today().isoformat(), "department_id": depts["qc"]}, headers=qc_h)
+    doc = r.json()["id"]
+    r = await client.post(f"/reports/documents/{doc}/sign", json={"step": "prepared", "password": PW}, headers=qc_h)
+    assert r.status_code == 201, r.text
+
+    # before the deadline nobody is late this week (last week was never reported: that shows instead)
+    monkeypatch.setattr(myweek, "_now", lambda: before)
+    wh = (await client.get("/me/week", headers=wh_h)).json()["report"]
+    assert wh["late"] is False and wh["last_week"]["status"] == "none"
+    # from Friday 14:00 the unsubmitted week is late; the submitted one is not
+    monkeypatch.setattr(myweek, "_now", lambda: after)
+    assert (await client.get("/me/week", headers=wh_h)).json()["report"]["late"] is True
+    qc = (await client.get("/me/week", headers=qc_h)).json()["report"]
+    assert qc["late"] is False and qc["last_week"] is None
+    ex = (await client.get("/me/week", headers=ceo_h)).json()["executive"]
+    late = [d["name"] for d in ex["late"]]
+    assert ex["late_is_this_week"] is True and len(late) == 8 and "Quality Control" not in late
+    assert "Warehouse and Logistics" in late
+
+    # the scan tells each late department's manager once; a second run tells nobody
+    assert await reportscan.run_for_org(admin, after) == 8
+    assert await reportscan.run_for_org(admin, after) == 0
+    def late_items(body):
+        items = body["items"] if isinstance(body, dict) else body
+        return [n for n in items if (n.get("event") or n).get("verb") == "report_late"]
+    mine = late_items((await client.get("/notifications", headers=wh_h)).json())
+    assert len(mine) == 1 and (mine[0].get("event") or mine[0])["params"]["week_start"] == sat.isoformat()
+    assert late_items((await client.get("/notifications", headers=qc_h)).json()) == []    # QC submitted
