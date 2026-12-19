@@ -1,10 +1,63 @@
-# Session handoff — where things stand (2026-12-17 22:00 UTC)
+# Session handoff — where things stand (2026-12-19 23:40 UTC)
 
-**Read this section first; the sections below it are the 2026-09-27 handoff, kept
-because production still runs what they describe.** Read `CLAUDE.md` first (access
-rules, deploy procedure, helpers). Anything here that disagrees with the live
-system loses: check GitHub and the host before acting on it.
+**Read this section first.** The sections below it are older handoffs, kept because production still runs what they describe. Read `CLAUDE.md` first (access rules, deploy procedure, helpers). Anything here that disagrees with the live system loses: check GitHub and the host before acting on it.
 
+## 2026-12-19 (night) — PR #60 merged to `main`
+
+**State**
+- **PR #60 is merged into `main` (merge commit `1c9a54a`).** All nine of its own CI checks passed on the final commit `17f867a`: backend, frontend, e2e, DocEngine, security scan, images, compose, alembic baselines, deps.
+- **The two red checks are production probes, not this code.** "Production liveness" and "Drift check + restore-and-upgrade" fail because production is down; a comment on PR #60 says so.
+- **Production is NOT deployed and has no WWF containers.** The owner said not to restore them (2026-12-19). The self-hosted runner `gh-runner-wwf` was gone earlier in the day, and `rsh.py` answered HTTP 404. CI ran again later, so a runner exists somewhere again; check before relying on it.
+- **When production comes back, deploy backend and frontend together.** Read the running tags off the host; do not trust the docs for them. The deploy includes:
+  - tasks migration **0079** (`register_rows.system_source`, for the linked register sections);
+  - the `/me` prefix in `web/nginx.conf`, so the frontend image must be rebuilt with the backend;
+  - service-worker shell `wwf-shell-v3.136.6`.
+
+  DocEngine is unchanged by PR #60.
+- The backend suite was not run locally in full this session. It passed in CI on `17f867a`.
+
+**What PR #60 delivered** (details in `docs/DESIGN-SYSTEMS-2026-12.md` and `docs/IMPROVEMENT-PLAN-2026-12.md`)
+- **Three design systems, each light and dark with three accents, chosen from the palette button:**
+  - **Almanac** (default): a printed almanac.
+  - **Mass Weed**: rebuilt from scratch as `massweed-dark` / `massweed-light`, a ship's console. The old `mass-weed` / `mass-weed-light` ids heal to the new ones; the old `mass-weed.css` is still loaded but no longer matches any theme.
+  - **Greenhouse**: soft and touchable.
+- **Every part is drawn per system** in `web/gf/anatomy.css`: buttons, eyebrows, headings, panels, fields, chips, tabs, tables, rail, steps, modals, notices, sign-in and the floor-plan frame. Colours and type are in `web/gf/system.css`. Motion lives in `web/gf/motion.js`: Mass Weed tilts and parallax, views stagger in on view change; everything is off under reduced motion.
+- **Rail:**
+  - My Day, My work (with a red "N late" count), Registers, Sign-off and Inbox show first in every module (`GF.NAV_PRIMARY`), then the module's own areas under its name.
+  - On phones the top bar scrolls sideways instead of cutting controls off.
+- **Screens:**
+  - **Sign-in:** one plain card in the person's own system. The old "Secure Access / Operator ID / Authenticate" terminal is gone.
+  - **Home:** "This week so far" bar.
+  - **Registers:** "One section at a time" toggle (`gf_reg_one`).
+  - **QC wording:** "Create", "Nothing recorded yet.", "Search…".
+  - **Colours:** department colours per system (`GF.DEPT_PALETTES`, contrast-tested); chart tokens per system.
+  - **Sign-off:** the signing box is styled per system.
+- **Bugs found by checking every screen with data:**
+  - **QC forms:** a giant calendar icon covered them (`.ana-panel svg`).
+  - **Facility room list:** every room was stacked on one spot (`.fac-map > .fac-room`).
+  - **Irrigation readings:** showed float noise.
+  - **Department home:** task cards were cramped.
+  - **QC tables and range tabs:** had no style outside the old HUD (`.qcp-table`, `.ntf-tab`).
+  - **Mass Weed selected tab:** unreadable.
+- **Backend, earlier in the PR:**
+  - eight linked register sections (`api/linked.py`);
+  - `GET /me/week` with the executive block;
+  - late reports after Friday 14:00 (`reportscan.py` plus the scheduler);
+  - a reopen notification.
+
+**Checks**
+- **Frontend unit tests:** 838 pass. New: `design-systems.test.js` (same primitives and WCAG AA on all six themes) and `dept-palettes.test.js`.
+- **Playwright e2e:** 21 pass, 2 skipped on purpose (the mascot is gone).
+- **Screenshots:** every screen in all three systems, with data: demo mode, a floor seed and an extra seed for inbox, genealogy, decon and waste.
+
+**How to check the look again**
+- Start the e2e backend and nginx (see `CLAUDE.md`).
+- Log in as any role and set `gf_theme` to `almanac`, `massweed-dark` or `greenhouse`.
+- `GF.DEMO.enter()` loads a fully seeded demo org. The demo throttles repeated starts per address; restarting the backend clears it.
+
+**Still open (owner's call)**
+- Restore production and deploy (see above).
+- The scheduled PR #60 check-in has fired and is done; no reminders are pending.
 
 ## 2026-12-19 — design systems built (stage 4 of the plan)
 
