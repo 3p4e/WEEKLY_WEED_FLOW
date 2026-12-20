@@ -747,7 +747,7 @@
 @media (max-width: 1100px) {
   :root[data-layout="floor"] .sidebar { position: fixed; transform: translateX(-100%); }
   :root[data-layout="floor"] .sidebar.open { transform: translateX(0); }
-  :root[data-layout="floor"] .hamburger { display: flex; }
+  :root[data-layout="floor"] .hamburger { display: none; }   /* the "More" tab opens the menu instead */
   /* long Macedonian labels ("Потпишување") wrap to two lines instead of being cut */
   :root[data-layout="floor"] .gp-l { white-space: normal; text-overflow: clip; line-height: 1.1; text-align: center;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
@@ -768,3 +768,35 @@
   :root[data-layout="page"] #nav .nav-item > span:not(.nav-badge):not(.nav-badge-dot)::after { content: ""; flex: 1; min-width: 12px; margin: 0 2px 0 8px;
     border-bottom: 1.5px dotted var(--k-line-2, var(--k-line)); transform: translateY(-3px); }
 }
+
+/* ── The rest of the plan (2026-12-20) ─────────────────────────────────── */
+/* Greenhouse: "More" — the module's own areas, on a touch screen only (a desk shows the side menu) */
+.gp-more { display: none !important; }
+@media (max-width: 1100px) { :root[data-layout="floor"] .gp-more { display: flex !important; } }
+
+/* Greenhouse: the week as a vine of leaves — a stem through the days, each day a leaf, today in leaf-green */
+:root[data-layout="floor"] .md-strip { position: relative; gap: 6px; padding: 10px 4px 14px; }
+:root[data-layout="floor"] .md-strip::before { content: ""; position: absolute; left: 2%; right: 2%; top: 50%; height: 3px; border-radius: 3px;
+  background: color-mix(in srgb, var(--k-action) 45%, var(--k-line)); transform: rotate(-.6deg); z-index: 0; }
+:root[data-layout="floor"] .md-day { position: relative; z-index: 1; border-radius: 4px 70% 4px 70%; border: 1.5px solid color-mix(in srgb, var(--k-action) 30%, var(--k-line));
+  background: var(--k-surface); transform: translateY(-5px) rotate(-4deg); }
+:root[data-layout="floor"] .md-day:nth-child(even) { border-radius: 70% 4px 70% 4px; transform: translateY(5px) rotate(4deg); }
+:root[data-layout="floor"] .md-day > * { transform: rotate(4deg); }
+:root[data-layout="floor"] .md-day:nth-child(even) > * { transform: rotate(-4deg); }
+:root[data-layout="floor"] .md-day.is-today { background: var(--k-action); border-color: var(--k-action); color: var(--k-on-action); }
+:root[data-layout="floor"] .md-day.is-today :is(.md-day__dn, .md-day__dd) { color: var(--k-on-action); }
+:root[data-layout="floor"] .md-day.is-today .md-day__dots i { background: var(--k-on-action); }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-layout="floor"] .md-day { transition: transform 200ms var(--ds-ease-out, ease-out); }
+  :root[data-layout="floor"] .md-day:hover { transform: translateY(-8px) rotate(-6deg); }
+  :root[data-layout="floor"] .md-day:nth-child(even):hover { transform: translateY(2px) rotate(6deg); }
+}
+
+/* Mass Weed: the Home panel grid's registers and floor panels (myday-view.js renders them only in this layout) */
+.md-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.md-pan__b { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; padding: 12px 14px 14px !important; }
+.md-pan__b .btn { margin-left: auto; }
+.md-pan__fig { display: flex; flex-direction: column; gap: 2px; }
+.md-pan__fig .v { font-family: var(--k-font-num, var(--k-mono)); font-size: 26px; font-weight: 700; color: var(--k-ink); font-variant-numeric: tabular-nums; }
+.md-pan__fig .l { font-family: var(--k-font-num, var(--k-mono)); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--k-ink-3); }
+@media (min-width: 1100px) { :root[data-layout="bridge"] .md-grid > .md-panels { grid-column: 1; grid-row: 4; } }

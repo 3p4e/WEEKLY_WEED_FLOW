@@ -150,7 +150,7 @@ test('each system brings its own page layout, and the five places always work', 
     await page.waitForTimeout(250);
     const r = await page.evaluate(() => {
       const bar = document.getElementById('gf-places'), cs = bar && getComputedStyle(bar);
-      const items = bar ? [...bar.querySelectorAll('.gp-item')] : [];
+      const items = bar ? [...bar.querySelectorAll('.gp-item[data-place]')] : [];
       const ws = document.querySelector('.workspace').getBoundingClientRect();
       return { layout: document.documentElement.dataset.layout, shown: !!cs && cs.display !== 'none', fixed: !!cs && cs.position === 'fixed',
         top: bar ? bar.getBoundingClientRect().top : 0, wsBottom: ws.bottom, n: items.length,
@@ -182,6 +182,13 @@ test('each system brings its own page layout, and the five places always work', 
   await page.locator('#gf-places [data-place="mywork"]').click();
   await expect.poll(() => page.evaluate(() => window['GF'].state.view)).toBe('mywork');
   await expect(page.locator('#gf-places [data-place="mywork"]')).toHaveAttribute('aria-current', 'page');
+  // Greenhouse on a phone: the module's own areas are behind "More" (the menu button is gone there)
+  await expect(page.locator('#hamburger')).toBeHidden();
+  await page.locator('#gf-places [data-more]').click();
+  await expect(page.locator('#sidebar')).toHaveClass(/open/);
+  await expect(page.locator('#gf-places [data-more]')).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('#gf-places [data-more]').click();
+  await expect(page.locator('#sidebar')).not.toHaveClass(/open/);
   // found walking the layouts (2026-12-20): a Greenhouse tablet showed the side menu AND the bottom bar
   await page.setViewportSize({ width: 1060, height: 800 });
   await page.waitForTimeout(200);

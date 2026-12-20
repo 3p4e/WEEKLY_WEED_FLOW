@@ -257,6 +257,37 @@
         <div class="md-next__m">${GF.esc(GF.depAbbr(nx.dept))}${nx.due ? ' · ' + AL('due', 'рок') + ' ' + GF.esc(nx.due) : ''}${open.length > 1 ? ' · ' + (open.length - 1) + ' ' + AL('more today', 'уште денес') : ''}</div>
         <button type="button" class="btn btn-primary md-next__go" onclick="GF.toggleDone('${nx.id}')">${GF.icon('check', 'icon', 'currentColor')}<span>${AL('Mark done', 'Означи завршено')}</span></button>
       </div>` : '';
+    // Mass Weed ("the bridge") Home is a panel grid: besides today and the week, a registers panel
+    // (from /me/week, already loaded) and the floor figures (the facility totals the Floor screen
+    // reads; loaded once, and only in this layout and for a role that can open the Floor).
+    let panels = '';
+    if (document.documentElement.dataset.layout === 'bridge') {
+      const w = st.week, r = w && w.report;
+      const reg = r ? `<div class="panel md-pan" id="md-registers">
+          <div class="panel-head"><span class="ttl">${AL('Registers', 'Регистри')}</span><span class="cnt">${GF.esc(dm(w.deadline))}</span></div>
+          <div class="panel-body md-pan__b">
+            <div class="md-pan__fig"><span class="v">${r.rows || 0}</span><span class="l">${AL('rows this week', 'редови оваа недела')}</span></div>
+            <div class="md-pan__fig"><span class="v">${r.status === 'locked' ? '✓' : r.status === 'draft' ? AL('Draft', 'Нацрт') : '—'}</span><span class="l">${AL('report', 'извештај')}</span></div>
+            <button class="btn btn-sm" onclick="GF.setView('registers')">${AL('Open the registers', 'Отвори ги регистрите')} →</button>
+          </div></div>` : '';
+      const facMod = GF.moduleForKey && GF.moduleForKey('facility');
+      const role = (GF.API.user || {}).role || 'USER';
+      let floor = '';
+      if (facMod && GF.moduleAccessibleFor && GF.moduleAccessibleFor(facMod, role) && GF.WWF._fac && GF.WWF.loadFacility) {
+        const fs = GF.WWF._fac;
+        if (!fs.data && !fs.loading && !fs.error && GF.API.token) GF.WWF.loadFacility().then(() => { if (GF.state.view === 'myday') GF.render.all(); });
+        const t = (fs.data || {}).totals, rooms = ((fs.data || {}).rooms || []).filter(x => x.is_active !== false).length;
+        const fig = (v, en, mk) => `<div class="md-pan__fig"><span class="v">${GF.esc(v)}</span><span class="l">${AL(en, mk)}</span></div>`;
+        floor = `<div class="panel md-pan" id="md-floor">
+          <div class="panel-head"><span class="ttl">${AL('Floor', 'Под')}</span></div>
+          <div class="panel-body md-pan__b">${t
+            ? fig(t.total || 0, 'plants', 'растенија') + fig(rooms, 'rooms', 'соби') + fig(t.flower || 0, 'in flower', 'во цветање')
+            : `<div class="mw-skel" style="height:44px;flex:1"></div>`}
+            <button class="btn btn-sm" onclick="GF.setView('facility')">${AL('Open the floor', 'Отвори го подот')} →</button>
+          </div></div>`;
+      }
+      if (reg || floor) panels = `<div class="md-panels">${reg}${floor}</div>`;
+    }
     // .md-grid / .md-margin: the systems lay Home out differently (docs/DESIGN-SYSTEMS-2026-12.md,
     // "Page layouts"): Almanac puts the week in a margin, Mass Weed in a panel beside today.
     return `<div class="md-grid">` + hero + next + strip + `<div class="md-margin">
@@ -271,7 +302,7 @@
           ${open.map(row).join('') || `<div class="fr-empty" style="padding:6px 0">${AL('Nothing scheduled for today.', 'Ништо закажано за денес.')}</div>`}
           ${done.length ? `<div class="nav-group" style="padding:12px 0 4px">${AL('Completed earlier', 'Завршено претходно')}</div>${done.map(row).join('')}` : ''}
         </div>
-      </div></div>`;
+      </div>${panels}</div>`;
   };
 
   GF.WWF.mdAck = async (taskId, accepted) => {

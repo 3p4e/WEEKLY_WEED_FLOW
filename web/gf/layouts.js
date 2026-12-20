@@ -41,6 +41,12 @@
       html += '<button type="button" class="gp-item" data-place="' + k + '"' + (view === k ? ' aria-current="page"' : '') + '>'
         + (svg ? svg.outerHTML : '') + '<span class="gp-l">' + esc(lab ? lab.textContent : k) + '</span>' + badge + '</button>';
     });
+    // Greenhouse on a touch screen: the module's own areas sit behind a "More" tab (it opens the menu drawer)
+    if (document.documentElement.dataset.layout === 'floor') {
+      var open = !!(document.getElementById('sidebar') || { classList: { contains: function () { return false; } } }).classList.contains('open');
+      html += '<button type="button" class="gp-item gp-more" data-more="1" aria-haspopup="true" aria-expanded="' + open + '">'
+        + '<svg class="icon" viewBox="0 0 20 20"><path d="M5 10h.01M10 10h.01M15 10h.01"/></svg><span class="gp-l">' + AL('More', 'Повеќе') + '</span></button>';
+    }
     if (bar.innerHTML !== html) bar.innerHTML = html;
   }
 
@@ -56,6 +62,9 @@
     } catch (e) { day = new Date().toDateString(); }
     var wk = GF.calendar && GF.calendar.weeks && GF.calendar.weeks[GF.calendar.todayId];
     var mod = GF.moduleById && GF.moduleById((GF.state && GF.state.module) || 'tasks');
+    // the person's department, as the proposal drew it; the module when the person has none
+    var did = GF.myDeptId && GF.myDeptId(), dep = did && (GF.DEPTS || []).find(function (x) { return x.id === did; });
+    if (dep) mod = { label: function () { return mk() ? (dep.mk || dep.name) : dep.name; } };
     var html = '<span class="dl-day">' + esc(day) + '</span>'
       + (wk && wk.weekNum ? '<span class="dl-sep">·</span><span>' + AL('Week', 'Недела') + ' ' + esc(wk.weekNum) + '</span>' : '')
       + (mod && mod.label ? '<span class="dl-sep">·</span><span>' + esc(mod.label()) + '</span>' : '');
@@ -129,6 +138,8 @@
     document.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('#gf-places [data-place], #gf-tele [data-go]');
       if (b && GF.setView) GF.setView(b.dataset.place || b.dataset.go);
+      var more = e.target.closest && e.target.closest('#gf-places [data-more]');
+      if (more) { var h = document.getElementById('hamburger'); if (h) h.click(); setTimeout(places, 0); }
     });
     document.addEventListener('keydown', function (e) {
       var it = (e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('#nav .nav-item[tabindex]');

@@ -10,13 +10,10 @@
   - **Greenhouse:** pills, a bottom tab bar under 1100px, and "Do this next" on Home.
   - **Mass Weed:** an icon rail and a live strip from 1200px; chips and a bottom bar below that.
   - **Almanac:** a dateline, a margin on Home, and a footer line on phones.
-- New file: `web/gf/layouts.js`. Service-worker shell is now `wwf-shell-v3.142.0`.
+- New file: `web/gf/layouts.js`. Service-worker shell is now `wwf-shell-v3.143.0`.
 - Checks run locally: frontend unit tests pass; full e2e 26 passed, 2 skipped.
 - **A review against the plan, walking the app as a user, fixed six problems.** The list is in the design doc, "Checked against the plan".
-- **Still not built from the plan:**
-  - Mass Weed Home: the registers and floor panels.
-  - Greenhouse: the leaf vine and a "More" tab.
-  - Almanac: the department in the dateline.
+- **The four plan items that were missing are now built.** These are the Mass Weed registers and floor panels, the Greenhouse leaf vine and "More" tab, and the department in the Almanac dateline. Everything in the proposal is now built.
 - PR #62 is **not merged**. Merge only on the owner's ask.
 
 ## 2026-12-19 (night) — PR #60 merged to `main`

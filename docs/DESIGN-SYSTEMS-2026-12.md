@@ -341,10 +341,14 @@ The owner approved all three layouts from the proposal ("build all three, start 
 - Long Macedonian labels ("Потпишување") were cut off in the bottom bars. They now wrap to two lines.
 - Greenhouse under 1100px: buttons, chips, tabs and fields in the workspace are at least 44px tall.
 
-**Not built yet (from the proposal):**
-- Mass Weed Home: the registers and floor-figure panels. Home has only today beside the week.
-- Greenhouse: "the week as a vine of leaves". Module areas are still behind the menu button, not a "More" tab.
-- Almanac dateline: it names the module, not the person's department.
-- Other screens keep their own one-column content inside each layout.
+**Built after the review (owner: "build the four missing items"):**
+- **Mass Weed Home** gains a **Registers** panel and a **Floor** panel:
+  - Registers shows this week's rows and the report state, from `/me/week`.
+  - Floor shows plants, active rooms and plants in flower, from the facility totals the Floor screen uses.
+  - The Floor panel loads once, and only in this layout, for a role that can open the Floor module.
+- **Greenhouse: the week as a vine of leaves.** A stem runs through the day strip. Each day is a leaf, alternating up and down, and today is the filled green leaf. The motion is a hover lift, and it is off under reduced motion.
+- **Greenhouse: a "More" tab** on touch screens (under 1100px). It opens the side-menu drawer with the module's own areas, and the separate ☰ menu button is gone there. `aria-expanded` follows the drawer.
+- **Almanac dateline** names the person's department (`GF.myDeptId()`), in English or Macedonian. It falls back to the module when the person has none.
+- The layout e2e test now also covers the "More" tab.
 
 **Not checked:** real tablets, gloves, screen readers.
