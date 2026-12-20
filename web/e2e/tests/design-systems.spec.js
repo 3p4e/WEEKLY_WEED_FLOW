@@ -28,6 +28,7 @@ const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.9
 const ratio = (a, b) => { const [h, l] = [lum(a), lum(b)].sort((x, y) => y - x); return (h + 0.05) / (l + 0.05); };
 
 test('the main button reads on every theme and accent', async ({ page }) => {
+  test.setTimeout(150_000);   // loops over every theme; CI machines are slower than a laptop
   await page.setViewportSize({ width: 1360, height: 900 });
   await login(page, creds.username, creds.password);
   await dismissModulePicker(page);
@@ -54,6 +55,7 @@ test('the main button reads on every theme and accent', async ({ page }) => {
 });
 
 test('keyboard focus is visible on buttons and the search box in every system', async ({ page }) => {
+  test.setTimeout(150_000);   // loops over every theme; CI machines are slower than a laptop
   await page.setViewportSize({ width: 1360, height: 900 });
   await login(page, creds.username, creds.password);
   await dismissModulePicker(page);
@@ -86,6 +88,7 @@ test('keyboard focus is visible on buttons and the search box in every system', 
 });
 
 test('phone top bar fits, and the "more" menu reaches assistant, module and look', async ({ page }) => {
+  test.setTimeout(150_000);   // loops over every theme; CI machines are slower than a laptop
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, creds.username, creds.password);
   await dismissModulePicker(page);
@@ -108,6 +111,7 @@ test('phone top bar fits, and the "more" menu reaches assistant, module and look
 });
 
 test('with reduced motion on, nothing in any system moves', async ({ browser }) => {
+  test.setTimeout(150_000);   // loops over every theme; CI machines are slower than a laptop
   const ctx = await browser.newContext({ baseURL: 'http://127.0.0.1:8091', viewport: { width: 1360, height: 900 }, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   await page.route(/https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/, (r) => r.abort());
