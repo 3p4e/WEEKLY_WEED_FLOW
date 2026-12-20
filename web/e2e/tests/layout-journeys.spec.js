@@ -22,7 +22,7 @@ async function api(method, p, body, token) {
 
 /** @type {{username: string}} */
 let user;
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'serial', timeout: 60_000 });   // each test signs in; CI is about twice as slow as a laptop
 
 test.beforeAll(async () => {
   const admin = seedOrg();

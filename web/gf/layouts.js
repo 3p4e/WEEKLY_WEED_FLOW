@@ -48,6 +48,14 @@
         + '<svg class="icon" viewBox="0 0 20 20"><path d="M5 10h.01M10 10h.01M15 10h.01"/></svg><span class="gp-l">' + AL('More', 'Повеќе') + '</span></button>';
     }
     if (bar.innerHTML !== html) bar.innerHTML = html;
+    measure();
+  }
+  // The fixed bar's real height, so content and the demo banner clear it whatever the labels wrap to.
+  function measure() {
+    var bar = document.getElementById('gf-places'), root = document.documentElement;
+    var fixed = bar && getComputedStyle(bar).position === 'fixed' && getComputedStyle(bar).display !== 'none';
+    if (fixed) root.style.setProperty('--gp-h', Math.ceil(bar.getBoundingClientRect().height) + 'px'); else root.style.removeProperty('--gp-h');
+    if (bar && window.ResizeObserver && !bar._gpRO) { bar._gpRO = new ResizeObserver(function () { measure(); }); bar._gpRO.observe(bar); }
   }
 
   // Almanac: "Saturday 20 December · Week 51 · Tasks" above every screen.
@@ -166,7 +174,7 @@
     railA11y();
     // a view that arranges itself per layout (Home) has to draw again when the layout changes
     if (was !== layout && !rendering && GF.render && GF.render.all && GF.state && GF.state.view) { rendering = true; try { GF.render.all(); } catch (e) { /* not signed in yet */ } finally { rendering = false; } }
-    if (!layout) return;
+    if (!layout) { measure(); return; }
     places();
     if (layout === 'page') dateline();
     if (layout === 'bridge') telemetry();

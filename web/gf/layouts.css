@@ -6,6 +6,8 @@
    Pieces: #gf-places (the five main places), #gf-dateline (Almanac), #gf-tele (Mass Weed),
    and on Home .md-grid / .md-margin / .md-next (myday-view.js).
    ═══════════════════════════════════════════════════════════════════════════ */
+/* --gp-h: the fixed bar's MEASURED height (layouts.js). Labels wrap to two lines with wider fallback fonts,
+   so a fixed guess left the bar over the content on CI (790 > 782px); the numbers below are only fallbacks. */
 #gf-places, #gf-dateline, #gf-tele, .md-next { display: none; }
 .md-margin { display: contents; }
 .gp-item { appearance: none; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; position: relative;
@@ -43,9 +45,9 @@
   :root[data-layout="floor"] .gp-item[aria-current="page"] { background: var(--k-action-soft); color: var(--k-action-fg); }
   :root[data-layout="floor"] .gp-l { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :root[data-layout="floor"] .gp-n { position: absolute; top: 2px; left: calc(50% + 6px); }
-  :root[data-layout="floor"] .main { --gp-bottom: calc(70px + env(safe-area-inset-bottom)); }
-  :root[data-layout="floor"] #gf-demo-banner { bottom: calc(70px + env(safe-area-inset-bottom)); }
-  :root[data-layout="floor"] body.demo-on .main { padding-bottom: calc(126px + env(safe-area-inset-bottom)); }
+  :root[data-layout="floor"] .main { --gp-bottom: var(--gp-h, calc(70px + env(safe-area-inset-bottom))); }
+  :root[data-layout="floor"] #gf-demo-banner { bottom: var(--gp-h, calc(70px + env(safe-area-inset-bottom))); }
+  :root[data-layout="floor"] body.demo-on .main { padding-bottom: calc(var(--gp-h, calc(70px + env(safe-area-inset-bottom))) + 56px); }
 }
 @media (max-width: 600px) {
   :root[data-layout="floor"] .md-next { grid-template-columns: 1fr; padding: 16px 18px; }
@@ -77,9 +79,9 @@
   :root[data-layout="bridge"] .gp-l { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :root[data-layout="bridge"] .gp-n { position: absolute; top: 4px; left: calc(50% + 6px); }
   :root[data-layout="bridge"] .gp-item:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--k-action-hover); }
-  :root[data-layout="bridge"] .main { --gp-bottom: calc(60px + env(safe-area-inset-bottom)); }
-  :root[data-layout="bridge"] #gf-demo-banner { bottom: calc(60px + env(safe-area-inset-bottom)); }
-  :root[data-layout="bridge"] body.demo-on .main { padding-bottom: calc(116px + env(safe-area-inset-bottom)); }
+  :root[data-layout="bridge"] .main { --gp-bottom: var(--gp-h, calc(60px + env(safe-area-inset-bottom))); }
+  :root[data-layout="bridge"] #gf-demo-banner { bottom: var(--gp-h, calc(60px + env(safe-area-inset-bottom))); }
+  :root[data-layout="bridge"] body.demo-on .main { padding-bottom: calc(var(--gp-h, calc(60px + env(safe-area-inset-bottom))) + 56px); }
 }
 @media (min-width: 1200px) {
   /* the side menu becomes an icon rail; a label appears beside an icon on hover or focus */
@@ -152,9 +154,9 @@
   :root[data-layout="page"] .gp-n { background: none; color: var(--k-bad-fg); min-width: 0; padding: 0; font-family: var(--k-font-num, inherit); }
   :root[data-layout="page"] .gp-dot { background: var(--k-bad); }
   :root[data-layout="page"] .gp-item:focus-visible { outline: 2px solid var(--k-action); outline-offset: -4px; }
-  :root[data-layout="page"] .main { --gp-bottom: calc(52px + env(safe-area-inset-bottom)); }
-  :root[data-layout="page"] #gf-demo-banner { bottom: calc(52px + env(safe-area-inset-bottom)); }
-  :root[data-layout="page"] body.demo-on .main { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
+  :root[data-layout="page"] .main { --gp-bottom: var(--gp-h, calc(52px + env(safe-area-inset-bottom))); }
+  :root[data-layout="page"] #gf-demo-banner { bottom: var(--gp-h, calc(52px + env(safe-area-inset-bottom))); }
+  :root[data-layout="page"] body.demo-on .main { padding-bottom: calc(var(--gp-h, calc(52px + env(safe-area-inset-bottom))) + 56px); }
   :root[data-layout="page"] #gf-dateline { padding: 10px 16px 8px; font-size: 13px; }
 }
 @media print { #gf-places, #gf-tele { display: none !important; } }

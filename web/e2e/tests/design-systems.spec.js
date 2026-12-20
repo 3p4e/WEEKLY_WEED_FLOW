@@ -190,6 +190,14 @@ test('each system brings its own page layout, and the five places always work', 
   await page.locator('#gf-places [data-place="mywork"]').click();
   await expect.poll(() => page.evaluate(() => window['GF'].state.view)).toBe('mywork');
   await expect(page.locator('#gf-places [data-place="mywork"]')).toHaveAttribute('aria-current', 'page');
+  // CI's fallback fonts wrapped the labels and the taller bar covered the content (790 > 782px).
+  // Force a wrap here: the bar is measured (--gp-h), so the content must still clear it.
+  await page.addStyleTag({ content: '#gf-places .gp-l { letter-spacing: .35em; }' });
+  await settle(page);
+  const clear = await page.evaluate(() => ({ bar: document.getElementById('gf-places').getBoundingClientRect().top,
+    ws: document.querySelector('.workspace').getBoundingClientRect().bottom, h: document.getElementById('gf-places').getBoundingClientRect().height }));
+  expect(clear.h).toBeGreaterThan(70);   // the wrap really happened
+  expect(clear.ws).toBeLessThanOrEqual(clear.bar + 1);
   // Greenhouse on a phone: the module's own areas are behind "More" (the menu button is gone there)
   await expect(page.locator('#hamburger')).toBeHidden();
   await page.locator('#gf-places [data-more]').click();
