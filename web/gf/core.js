@@ -32,6 +32,7 @@ GF.once = async (btnId, fn) => {
 
 // ── Icons (stroke paths, 20x20 viewBox) ──
 GF.ICONS = {
+  list:'M7 5.5h9M7 10h9M7 14.5h9M4 5.5h.01M4 10h.01M4 14.5h.01',   // QC Register's rail icon (it was missing: an empty icon)
   search:'M17 17l-3.2-3.2M15.5 9.5a6 6 0 11-12 0 6 6 0 0112 0z',
   bell:'M6 8a4 4 0 018 0c0 4 1.5 5 2 6H4c.5-1 2-2 2-6zM8.5 17a1.6 1.6 0 003 0',
   plus:'M10 4v12M4 10h12', mic:'M10 3a2.2 2.2 0 012.2 2.2v4.6a2.2 2.2 0 01-4.4 0V5.2A2.2 2.2 0 0110 3zM5 9.5a5 5 0 0010 0M10 14.5V17M7.5 17h5',

@@ -182,4 +182,22 @@ test('each system brings its own page layout, and the five places always work', 
   await page.locator('#gf-places [data-place="mywork"]').click();
   await expect.poll(() => page.evaluate(() => window['GF'].state.view)).toBe('mywork');
   await expect(page.locator('#gf-places [data-place="mywork"]')).toHaveAttribute('aria-current', 'page');
+  // found walking the layouts (2026-12-20): a Greenhouse tablet showed the side menu AND the bottom bar
+  await page.setViewportSize({ width: 1060, height: 800 });
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => document.getElementById('sidebar').getBoundingClientRect().right)).toBeLessThanOrEqual(1);
+  // the Mass Weed rail is icons only (even with a density setting), every icon draws, and it works from the keyboard
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.evaluate(() => { window['GF'].setTheme('massweed-dark', { silent: true }); document.documentElement.style.setProperty('--sidebar-w', '248px'); window['GF'].setView('myday'); });
+  await page.waitForTimeout(250);
+  const rail = await page.evaluate(() => ({ w: document.getElementById('sidebar').getBoundingClientRect().width,
+    empty: [...document.querySelectorAll('#nav .nav-item svg path')].filter((p) => !p.getAttribute('d')).length }));
+  expect(rail.w).toBeLessThanOrEqual(80);
+  expect(rail.empty).toBe(0);
+  await page.locator('#nav .nav-item[data-nav="registers"]').focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#gf-railtip')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => window['GF'].state.view)).toBe('signoffs');
+  await page.evaluate(() => document.documentElement.style.removeProperty('--sidebar-w'));
 });

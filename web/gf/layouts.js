@@ -94,10 +94,30 @@
     if (t.innerHTML !== html) t.innerHTML = html;
   }
 
+  // The rail's items are <div>s: give them a keyboard stop and a name (an icon-only rail needs both).
+  function railA11y() {
+    document.querySelectorAll('#nav .nav-item[data-nav]').forEach(function (it) {
+      if (it.hasAttribute('tabindex')) return;
+      it.setAttribute('tabindex', '0'); it.setAttribute('role', 'link');
+      var lab = it.querySelector('span'); if (lab) it.setAttribute('aria-label', lab.textContent.trim());
+    });
+  }
+  // Mass Weed icon rail: the label beside the icon. The rail scrolls, so the label is a fixed
+  // element outside it rather than a child that the scroll box would clip.
+  function railTip(e) {
+    var tip = document.getElementById('gf-railtip');
+    var it = document.documentElement.dataset.layout === 'bridge' && innerWidth >= 1200 && e.target.closest && e.target.closest('#nav .nav-item');
+    if (!it || e.type === 'mouseout' || e.type === 'focusout') { if (tip) tip.hidden = true; return; }
+    if (!tip) { tip = document.createElement('div'); tip.id = 'gf-railtip'; tip.setAttribute('aria-hidden', 'true'); document.body.appendChild(tip); }
+    var r = it.getBoundingClientRect(), lab = it.querySelector('span');
+    tip.textContent = lab ? lab.textContent.trim() : ''; tip.style.left = (r.right + 10) + 'px'; tip.style.top = (r.top + r.height / 2) + 'px'; tip.hidden = false;
+  }
+
   function sync() {
     var s = sys(), root = document.documentElement;
     var layout = s === 'greenhouse' ? 'floor' : s === 'massweed' ? 'bridge' : s === 'almanac' ? 'page' : '';
     if (layout) root.dataset.layout = layout; else delete root.dataset.layout;
+    railA11y();
     if (!layout) return;
     places();
     if (layout === 'page') dateline();
@@ -110,6 +130,11 @@
       var b = e.target.closest && e.target.closest('#gf-places [data-place], #gf-tele [data-go]');
       if (b && GF.setView) GF.setView(b.dataset.place || b.dataset.go);
     });
+    document.addEventListener('keydown', function (e) {
+      var it = (e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('#nav .nav-item[tabindex]');
+      if (it) { e.preventDefault(); e.target.click(); }
+    });
+    ['mouseover', 'mouseout', 'focusin', 'focusout'].forEach(function (t) { document.addEventListener(t, railTip); });
     if (GF.render && GF.render.all) {
       var all = GF.render.all;
       GF.render.all = function () { var r = all.apply(this, arguments); try { sync(); } catch (e) { /* a layout piece never breaks a render */ } return r; };
@@ -118,7 +143,7 @@
     if (window.MutationObserver) new MutationObserver(function () { try { sync(); } catch (e) { } })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'lang'] });
     var nav = document.getElementById('nav');   // badges arrive after the rail is drawn
-    if (nav && window.MutationObserver) new MutationObserver(function () { if (document.documentElement.dataset.layout) places(); })
+    if (nav && window.MutationObserver) new MutationObserver(function () { railA11y(); if (document.documentElement.dataset.layout) places(); })
       .observe(nav, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
     sync();
   }

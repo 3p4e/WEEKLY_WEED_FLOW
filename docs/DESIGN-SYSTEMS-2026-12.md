@@ -322,6 +322,29 @@ The owner approved all three layouts from the proposal ("build all three, start 
     - the dateline and the live strip show only in their own systems;
     - a tap on a place navigates.
   - Unit `myday-view.test.js` covers the card.
-- **Not done yet:**
-  - Other screens keep their own one-column arrangement inside each layout (only Home has a per-system grid).
-  - The design was not checked on real tablets or with gloves.
+
+### Checked against the plan, and walked as a user (2026-12-20)
+
+**Built as planned:**
+- Greenhouse: the bottom tab bar, the desktop pills and Do this next.
+- Mass Weed: the icon rail, the live strip, and the phone chips plus bar.
+- Almanac: the dateline, the Home margin, the phone footer line, and (added in this review) the table of contents with dotted leaders.
+
+**Fixed after walking the app:**
+- Greenhouse tablet (1025–1100px): it showed the side menu **and** the bottom bar. The menu is now a drawer under 1100px.
+- Mass Weed rail:
+  - It never narrowed, because the density setting writes `--sidebar-w` inline. The rail now sets its own width (72px).
+  - The active item's "›" pushed its icon off.
+  - Labels were clipped by the scrolling rail. They now show in a fixed `#gf-railtip`.
+- QC Register's icon `list` never existed in `GF.ICONS`, so it drew an empty icon in every system.
+- The side menu could not be reached with the keyboard (its items are `<div>`s). `layouts.js` now gives each item `tabindex`, `role="link"` and a name, and Enter or Space opens it.
+- Long Macedonian labels ("Потпишување") were cut off in the bottom bars. They now wrap to two lines.
+- Greenhouse under 1100px: buttons, chips, tabs and fields in the workspace are at least 44px tall.
+
+**Not built yet (from the proposal):**
+- Mass Weed Home: the registers and floor-figure panels. Home has only today beside the week.
+- Greenhouse: "the week as a vine of leaves". Module areas are still behind the menu button, not a "More" tab.
+- Almanac dateline: it names the module, not the person's department.
+- Other screens keep their own one-column content inside each layout.
+
+**Not checked:** real tablets, gloves, screen readers.
