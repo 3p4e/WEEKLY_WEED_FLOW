@@ -134,3 +134,52 @@ test('with reduced motion on, nothing in any system moves', async ({ browser }) 
   }
   await ctx.close();
 });
+
+// Page layouts (gf/layouts.js): each system arranges the page its own way. The five main places
+// must always be reachable, never overflow the page, and the bar must not cover the content.
+test('each system brings its own page layout, and the five places always work', async ({ page }) => {
+  test.setTimeout(150_000);
+  await login(page, creds.username, creds.password);
+  await dismissModulePicker(page);
+  const failures = [];
+  const expectBar = { greenhouse: [1100, 'floor'], 'greenhouse-dark': [1100, 'floor'], 'massweed-dark': [1199, 'bridge'],
+    'massweed-light': [1199, 'bridge'], almanac: [760, 'page'], 'almanac-dark': [760, 'page'] };
+  for (const theme of THEMES) for (const w of [1360, 900, 390]) {
+    await page.setViewportSize({ width: w, height: 860 });
+    await page.evaluate((t) => { window['GF'].setTheme(t, { silent: true }); window['GF'].setView('myday'); }, theme);
+    await page.waitForTimeout(250);
+    const r = await page.evaluate(() => {
+      const bar = document.getElementById('gf-places'), cs = bar && getComputedStyle(bar);
+      const items = bar ? [...bar.querySelectorAll('.gp-item')] : [];
+      const ws = document.querySelector('.workspace').getBoundingClientRect();
+      return { layout: document.documentElement.dataset.layout, shown: !!cs && cs.display !== 'none', fixed: !!cs && cs.position === 'fixed',
+        top: bar ? bar.getBoundingClientRect().top : 0, wsBottom: ws.bottom, n: items.length,
+        minH: items.length ? Math.min(...items.map((i) => i.getBoundingClientRect().height)) : 0,
+        current: (bar && bar.querySelector('[aria-current="page"]') || {}).dataset?.place,
+        over: document.documentElement.scrollWidth - innerWidth,
+        dateline: getComputedStyle(document.getElementById('gf-dateline') || document.body).display !== 'none' && !!document.getElementById('gf-dateline'),
+        tele: !!document.getElementById('gf-tele') && getComputedStyle(document.getElementById('gf-tele')).display !== 'none' };
+    });
+    const [max, layout] = expectBar[theme], tag = `${theme} @${w}px`;
+    if (r.layout !== layout) failures.push(`${tag}: layout ${r.layout}, expected ${layout}`);
+    if (r.over > 1) failures.push(`${tag}: page overflows by ${r.over}px`);
+    const wantBottom = w <= max, wantShown = wantBottom || layout === 'floor';
+    if (r.shown !== wantShown) failures.push(`${tag}: places shown=${r.shown}, expected ${wantShown}`);
+    if (r.shown) {
+      if (r.n !== 5) failures.push(`${tag}: ${r.n} places, expected 5`);
+      if (r.current !== 'myday') failures.push(`${tag}: current place ${r.current}`);
+      if (r.minH < 44) failures.push(`${tag}: a place is ${r.minH}px tall, under 44`);
+      if (r.fixed !== wantBottom) failures.push(`${tag}: bar fixed=${r.fixed}, expected ${wantBottom}`);
+      if (r.fixed && r.wsBottom > r.top + 1) failures.push(`${tag}: the bar covers the content (${r.wsBottom} > ${r.top})`);
+    }
+    if (r.dateline !== (layout === 'page')) failures.push(`${tag}: dateline=${r.dateline}`);
+    if (r.tele !== (layout === 'bridge')) failures.push(`${tag}: live strip=${r.tele}`);
+  }
+  expect(failures, failures.join('\n')).toEqual([]);
+  // a tap on a place goes there
+  await page.setViewportSize({ width: 390, height: 860 });
+  await page.evaluate(() => { window['GF'].setTheme('greenhouse', { silent: true }); window['GF'].setView('myday'); });
+  await page.locator('#gf-places [data-place="mywork"]').click();
+  await expect.poll(() => page.evaluate(() => window['GF'].state.view)).toBe('mywork');
+  await expect(page.locator('#gf-places [data-place="mywork"]')).toHaveAttribute('aria-current', 'page');
+});

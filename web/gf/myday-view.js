@@ -247,18 +247,31 @@
             <button class="btn btn-sm" onclick="GF.WWF.mdAck('${x.task_id}',false)">${AL('Decline', 'Одбиј')}</button>
           </div>`).join('')}</div>
       </div>` : '';
-    return hero + strip + `
+    // "Do this next" (Greenhouse, the floor layout): the first open task of today, with one big
+    // button. Every system receives it; anatomy.css shows it only where the layout calls for it.
+    const nx = open[0];
+    const next = nx ? `
+      <div class="md-next" id="md-next">
+        <div class="md-next__k">${AL('Do this next', 'Направи го ова следно')}</div>
+        <div class="md-next__t">${GF.esc(nx.title)}</div>
+        <div class="md-next__m">${GF.esc(GF.depAbbr(nx.dept))}${nx.due ? ' · ' + AL('due', 'рок') + ' ' + GF.esc(nx.due) : ''}${open.length > 1 ? ' · ' + (open.length - 1) + ' ' + AL('more today', 'уште денес') : ''}</div>
+        <button type="button" class="btn btn-primary md-next__go" onclick="GF.toggleDone('${nx.id}')">${GF.icon('check', 'icon', 'currentColor')}<span>${AL('Mark done', 'Означи завршено')}</span></button>
+      </div>` : '';
+    // .md-grid / .md-margin: the systems lay Home out differently (docs/DESIGN-SYSTEMS-2026-12.md,
+    // "Page layouts"): Almanac puts the week in a margin, Mass Weed in a panel beside today.
+    return `<div class="md-grid">` + hero + next + strip + `<div class="md-margin">
       ${GF.WWF.weekPanel(acks.length ? `<button type="button" class="gf-tile gf-tile--warn" data-mw="acks"
           onclick="document.getElementById('md-acks').scrollIntoView({behavior:'smooth'})"><span class="n">${acks.length}</span>
           <span class="t">${AL('Waiting for your acknowledgement', 'Чекаат ваша потврда')}</span><span class="go">${AL('Accept or decline', 'Прифати или одбиј')} →</span></button>` : '')}
+      </div>
       ${ackBlock}
-      <div class="panel">
+      <div class="panel md-today">
         <div class="panel-head"><span class="ttl">${AL('Today', 'Денес')} · ${GF.dayLabel(GF.todayDay)}</span><span class="cnt">${open.length}</span></div>
         <div class="panel-body" style="padding:6px 14px 12px">
           ${open.map(row).join('') || `<div class="fr-empty" style="padding:6px 0">${AL('Nothing scheduled for today.', 'Ништо закажано за денес.')}</div>`}
           ${done.length ? `<div class="nav-group" style="padding:12px 0 4px">${AL('Completed earlier', 'Завршено претходно')}</div>${done.map(row).join('')}` : ''}
         </div>
-      </div>`;
+      </div></div>`;
   };
 
   GF.WWF.mdAck = async (taskId, accepted) => {

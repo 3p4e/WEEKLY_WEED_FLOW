@@ -2,6 +2,18 @@
 
 **Read this section first.** The sections below it are older handoffs, kept because production still runs what they describe. Read `CLAUDE.md` first (access rules, deploy procedure, helpers). Anything here that disagrees with the live system loses: check GitHub and the host before acting on it.
 
+## 2026-12-20 — page layouts for the three systems (on PR #62)
+
+- The owner approved all three layouts ("build all three, start with Greenhouse").
+- They are built on the same branch as the review fixes, so **PR #62 now carries both**.
+- Details: `docs/DESIGN-SYSTEMS-2026-12.md`, "Page layouts".
+  - **Greenhouse:** pills, a bottom tab bar under 1100px, and "Do this next" on Home.
+  - **Mass Weed:** an icon rail and a live strip from 1200px; chips and a bottom bar below that.
+  - **Almanac:** a dateline, a margin on Home, and a footer line on phones.
+- New file: `web/gf/layouts.js`. Service-worker shell is now `wwf-shell-v3.140.0`.
+- Checks run locally: frontend unit tests pass; full e2e 26 passed, 2 skipped.
+- PR #62 is **not merged**. Merge only on the owner's ask.
+
 ## 2026-12-19 (night) — PR #60 merged to `main`
 
 **State**

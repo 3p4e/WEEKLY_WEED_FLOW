@@ -291,3 +291,37 @@ A full review of the three systems in a real browser (six themes, three accents,
 Unit tests were added for the phase palettes and the avatar text colour. Counts: 840 frontend tests, 25 browser tests.
 
 **Not changed (a design decision):** the three systems still share one page layout. They differ in colour, type, shape, part design and motion. The options and who decides are in the review reply of 2026-12-20.
+
+## Page layouts (2026-12-20)
+
+The owner approved all three layouts from the proposal ("build all three, start with Greenhouse").
+**The look brings its layout:** whoever picks a system gets its arrangement, with no separate setting.
+`web/gf/layouts.js` sets `<html data-layout>` and builds three small pieces of shell. `web/gf/anatomy.css`
+("PAGE LAYOUTS") decides where, and whether, each piece shows.
+
+| System | `data-layout` | Desk | Tablet / phone |
+|---|---|---|---|
+| Greenhouse | `floor` | The five places as big pills under the header (out of the side menu). Home opens with **Do this next**: the most urgent open task of today and a big Mark done button. | A bottom tab bar under 1100px: icons with labels, at least 56px tall. |
+| Mass Weed | `bridge` | At 1200px and up, the side menu becomes a 72px icon rail (the label shows on hover or focus). A **live strip** on the right shows tasks past their date, due today, sign-offs waiting, blocked, inbox and the week report. Home has today on the left and the week on the right. | The live strip becomes a row of chips under the header, plus a bottom bar of the five places. |
+| Almanac | `page` | A **dateline** above every screen (day · week · module), and on Home a 300px margin holding the week. | Under 760px, the five places become a text footer line, like a book's running foot. |
+
+- **The pieces are copied, not re-made:**
+  - `#gf-places` copies the rail's own items, so icons, labels, badges and role gating stay one source.
+  - `#gf-tele` reads `/me/week` (already loaded for Home) and the inbox count. It makes no request of its own.
+- **Home markup** (`myday-view.js`):
+  - The page is wrapped in `.md-grid`, and the week tiles and panel in `.md-margin`.
+  - `.md-margin` is `display: contents` unless a layout places it, so it changes nothing elsewhere.
+  - The `#md-next` card renders in every system but shows only in `floor`.
+- **A fixed bar never covers content:** `.main` gets `padding-bottom: var(--gp-bottom)`, and the demo banner moves above the bar.
+- **Tests:**
+  - e2e `design-systems.spec.js`, "each system brings its own page layout": 6 themes × 1360/900/390px. It checks:
+    - the layout id;
+    - no page overflow;
+    - five places, the current one marked, each at least 44px tall;
+    - the fixed bar does not cover the workspace;
+    - the dateline and the live strip show only in their own systems;
+    - a tap on a place navigates.
+  - Unit `myday-view.test.js` covers the card.
+- **Not done yet:**
+  - Other screens keep their own one-column arrangement inside each layout (only Home has a per-system grid).
+  - The design was not checked on real tablets or with gloves.

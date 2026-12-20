@@ -189,3 +189,19 @@ test('This week: a late report is said in red, for the manager and for the execu
   assert.doesNotMatch(ex, /Not submitted yet/);
   h.close();
 });
+
+test('"Do this next" names the most urgent open task of today, with a Mark done button; none when nothing is open', () => {
+  const h = loadMyday();
+  const { GF } = h;
+  GF.state.tasks = [baseTask(GF, { id: 'T-low', title: 'Sweep room 3', status: 'todo', pr: 'low' }),
+    baseTask(GF, { id: 'T-hi', title: 'HPLC potency P050123', status: 'todo', pr: 'critical' })];
+  const html = GF.views.myday();
+  const m = /<div class="md-next" id="md-next">([\s\S]*?)<\/button>/.exec(html);
+  assert.ok(m, 'the card renders');
+  assert.ok(m[1].includes('HPLC potency P050123') && !m[1].includes('Sweep room 3'), 'the critical task comes first');
+  assert.ok(m[1].includes("GF.toggleDone('T-hi')") && m[1].includes('1 more today'));
+  assert.ok(html.startsWith('<div class="md-grid">') && html.includes('<div class="md-margin">'), 'the layout hooks are there');
+  GF.state.tasks = [baseTask(GF, { status: 'done', completed_date: GF.facilityToday() })];
+  assert.equal(GF.views.myday().includes('md-next'), false);
+  h.close();
+});
