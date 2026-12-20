@@ -9,6 +9,14 @@ const { seedOrg, login, dismissModulePicker } = require('../seed');
 let creds;
 test.beforeAll(() => { creds = seedOrg(); });
 
+/** Wait until the page has settled: two frames painted and every finite CSS transition or
+ *  animation finished. Replaces fixed sleeps (a 250 ms guess was what timed out on CI). */
+const settle = (page) => page.evaluate(async () => {
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const live = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getTiming().iterations !== Infinity);
+  await Promise.race([Promise.all(live.map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 3000))]);
+});
+
 const THEMES = ['almanac', 'almanac-dark', 'massweed-dark', 'massweed-light', 'greenhouse', 'greenhouse-dark'];
 
 /** In page: the colour stops of a button's fill and its text colour, as [r,g,b] arrays. */
@@ -35,7 +43,7 @@ test('the main button reads on every theme and accent', async ({ page }) => {
   const failures = [];
   for (const theme of THEMES) for (const acc of [0, 1, 2]) {
     await page.evaluate(([t, a]) => { window['GF'].setTheme(t, { silent: true }); window['GF'].setAccent(a); window['GF'].setView('myday'); }, [theme, acc]);
-    await page.waitForTimeout(250);
+    await settle(page);
     const r = await page.evaluate(probe);
     for (const stop of r.stops) {
       const c = ratio(r.text, stop);
@@ -43,7 +51,7 @@ test('the main button reads on every theme and accent', async ({ page }) => {
     }
     // the hover state too: the button's lighter/darker fill must still carry its text
     await page.locator('#newtask-btn').hover();
-    await page.waitForTimeout(260);
+    await settle(page);
     const hv = await page.evaluate(probe);
     for (const stop of hv.stops) {
       const c = ratio(hv.text, stop);
@@ -61,7 +69,7 @@ test('keyboard focus is visible on buttons and the search box in every system', 
   await dismissModulePicker(page);
   for (const theme of THEMES) {
     await page.evaluate((t) => { window['GF'].setTheme(t, { silent: true }); window['GF'].setView('myday'); }, theme);
-    await page.waitForTimeout(250);
+    await settle(page);
     await page.locator('#today-btn').focus();
     await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
     const btn = await page.evaluate(() => {
@@ -94,7 +102,7 @@ test('phone top bar fits, and the "more" menu reaches assistant, module and look
   await dismissModulePicker(page);
   for (const theme of THEMES) {
     await page.evaluate((t) => { window['GF'].setTheme(t, { silent: true }); window['GF'].setView('myday'); }, theme);
-    await page.waitForTimeout(250);
+    await settle(page);
     const m = await page.evaluate(() => { const h = document.querySelector('.header');
       return { over: document.documentElement.scrollWidth - innerWidth, hdr: h.scrollWidth - h.clientWidth,
         kids: [...h.children].filter((c) => getComputedStyle(c).display !== 'none').map((c) => `${c.id || c.className.split(' ')[0]}:${Math.round(c.getBoundingClientRect().width)}`).join(' ') }; });
@@ -119,7 +127,7 @@ test('with reduced motion on, nothing in any system moves', async ({ browser }) 
   await dismissModulePicker(page);
   for (const theme of THEMES) {
     await page.evaluate((t) => { window['GF'].setTheme(t, { silent: true }); window['GF'].setView('myday'); }, theme);
-    await page.waitForTimeout(300);
+    await settle(page);
     const moving = await page.evaluate(() => {
       const out = [];
       for (const el of document.querySelectorAll('.ds-stars, .ds-blobs i, .btn, .nav-item, .gf-tile, .panel, .pill, .mw-st, .ds-seg span, .gf-steps .dot, .toast, .modal')) {
@@ -147,7 +155,7 @@ test('each system brings its own page layout, and the five places always work', 
   for (const theme of THEMES) for (const w of [1360, 900, 390]) {
     await page.setViewportSize({ width: w, height: 860 });
     await page.evaluate((t) => { window['GF'].setTheme(t, { silent: true }); window['GF'].setView('myday'); }, theme);
-    await page.waitForTimeout(250);
+    await settle(page);
     const r = await page.evaluate(() => {
       const bar = document.getElementById('gf-places'), cs = bar && getComputedStyle(bar);
       const items = bar ? [...bar.querySelectorAll('.gp-item[data-place]')] : [];
@@ -191,15 +199,23 @@ test('each system brings its own page layout, and the five places always work', 
   await expect(page.locator('#sidebar')).not.toHaveClass(/open/);
   // found walking the layouts (2026-12-20): a Greenhouse tablet showed the side menu AND the bottom bar
   await page.setViewportSize({ width: 1060, height: 800 });
-  await page.waitForTimeout(200);
+  await settle(page);
   expect(await page.evaluate(() => document.getElementById('sidebar').getBoundingClientRect().right)).toBeLessThanOrEqual(1);
+  // the same fault on Mass Weed between 1025 and 1199px
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.evaluate(() => window['GF'].setTheme('massweed-dark', { silent: true }));
+  await settle(page);
+  expect(await page.evaluate(() => document.getElementById('sidebar').getBoundingClientRect().right)).toBeLessThanOrEqual(1);
+  await expect(page.locator('#hamburger')).toBeVisible();
   // the Mass Weed rail is icons only (even with a density setting), every icon draws, and it works from the keyboard
   await page.setViewportSize({ width: 1360, height: 900 });
   await page.evaluate(() => { window['GF'].setTheme('massweed-dark', { silent: true }); document.documentElement.style.setProperty('--sidebar-w', '248px'); window['GF'].setView('myday'); });
-  await page.waitForTimeout(250);
+  await settle(page);
   const rail = await page.evaluate(() => ({ w: document.getElementById('sidebar').getBoundingClientRect().width,
-    empty: [...document.querySelectorAll('#nav .nav-item svg path')].filter((p) => !p.getAttribute('d')).length }));
-  expect(rail.w).toBeLessThanOrEqual(80);
+    empty: [...document.querySelectorAll('#nav .nav-item svg path')].filter((p) => !p.getAttribute('d')).length,
+    unlabelled: [...document.querySelectorAll('#nav .nav-item')].filter((i) => { const l = i.querySelector('span'); return !l || l.getBoundingClientRect().height < 6; }).length }));
+  expect(rail.unlabelled).toBe(0);   // icons alone could not tell the QC screens apart
+  expect(rail.w).toBeLessThanOrEqual(100);   // a narrow rail: icon plus a short label under it
   expect(rail.empty).toBe(0);
   await page.locator('#nav .nav-item[data-nav="registers"]').focus();
   await page.keyboard.press('Tab');

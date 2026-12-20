@@ -66,20 +66,9 @@ test('quality_control aliases to the same colour as qc', () => {
   assert.equal(qcc[1].toUpperCase(), qc[1].toUpperCase());
 });
 
-test('the --dept-* tokens match the design in BOTH mass-weed theme blocks', () => {
-  const css = rd('web', 'gf', 'mass-weed.css');
-  const design = designDepts();
-  const blocks = [...css.matchAll(/--dept-([a-z_]+):\s*(#[0-9A-Fa-f]{6})/g)];
-  assert.ok(blocks.length >= 14, `found only ${blocks.length} --dept-* declarations (expected 7 per theme block)`);
-  const drifted = [];
-  for (const [, code, hex] of blocks) {
-    if (design[code] && hex.toUpperCase() !== design[code].col) {
-      drifted.push(`--dept-${code}: ${hex} vs design ${design[code].col}`);
-    }
-  }
-  assert.deepEqual(drifted, [], 'CSS dept tokens drifted from the design: ' + drifted.join('; '));
-});
-
+// Removed 2026-12-20: 'the --dept-* tokens match the design in BOTH mass-weed theme blocks' checked a rule block for the retired mass-weed / mass-weed-light
+// theme ids. Those ids heal to massweed-* (GF.healTheme), so the blocks could never apply and were
+// pruned from mass-weed.css; the live --mw-* bridge and the .mw-* atoms are still tested here.
 test('the abbreviations match the design too', () => {
   const src = rd('web', 'gf', 'integrate.js');
   const m = src.match(/const DEPT_ABBR = \{([\s\S]*?)\};/);

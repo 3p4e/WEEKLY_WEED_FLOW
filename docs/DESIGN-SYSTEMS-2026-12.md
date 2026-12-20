@@ -352,3 +352,43 @@ The owner approved all three layouts from the proposal ("build all three, start 
 - The layout e2e test now also covers the "More" tab.
 
 **Not checked:** real tablets, gloves, screen readers.
+
+### Critical review and the P0/P1 fixes (2026-12-20)
+
+The owner asked for a ruthless review, then: "fix the P0 and P1 items then proceed with next steps".
+
+**Decisions changed**
+- **Layout is no longer decided by the look alone.** `GF.resolveLayout()` reads a per-device preference: `localStorage gf_layout`, or `?layout=` in the address for kiosks. It is chosen under Look → Layout. The options:
+
+  | Option | What it does |
+  |---|---|
+  | `auto` (default) | A touch screen up to 1100px wide gets **floor**; otherwise the look's own layout. |
+  | `look` | Always the look's own layout. |
+  | `floor` / `bridge` / `page` | Pinned on this device, e.g. a shared grow-room tablet. |
+
+  `GF.state.layout` carries the result. Views read that, not a DOM attribute.
+- **"Do this next" ranking:**
+  - It leads with my tasks past their date, from any week, oldest first, then today's by priority.
+  - **Mark done has an Undo**: an 8-second toast that puts the previous status back through the same audited status path.
+  - Honest limit: there is no task field saying "needs a register entry" or "needs a signature", so the card cannot yet send the person to that step instead of completing the task.
+- **The Mass Weed rail is no longer icon-only.** Its icons repeat (`shield` ×4, `flask` ×3, `leaf` ×3), so it is now 96px wide with a short label under every icon and a rule between groups.
+- **The 44px rule** now covers only buttons, chips and tabs, never anything inside a table. The registers are tables, so their rows keep their height. A touch design for register entry (a bottom sheet per row) is still to do.
+
+**Bugs fixed**
+- **Mass Weed 1025–1199px:** it showed the side menu and the bottom bar together. The menu is a drawer there.
+- **Switching layouts while on Home** did not redraw Home's layout-specific panels. `layouts.js` now re-renders when the layout changes.
+
+**Clean-up**
+- **Layout rules moved** from `anatomy.css` to a new `gf/layouts.css`. `anatomy.css` draws the parts of each look; `layouts.css` arranges the page.
+- **A tiny event bus**, `GF.on` / `GF.emit` in `core.js`. `setTheme` emits `theme`, and `layouts.js` listens instead of watching `<html>` with a MutationObserver. The roughly 50 `GF.render.all` wrappers stay for now; new shell code should use the bus.
+- **`mass-weed.css`: 210 dead rule blocks pruned** (1,653 → 845 lines). They required the retired `mass-weed` / `mass-weed-light` ids, which `GF.healTheme` always turns into `massweed-*`.
+  - The file is **not** entirely dead. The `--mw-*` token bridge (`:root:not([data-theme^="mass-weed"])`) and the `.mw-*` component atoms are used by 18 views.
+  - Four unit tests that checked the dead blocks were removed, with a note where each was.
+
+**Tests**
+- New `web/e2e/tests/layout-journeys.spec.js`, per layout on its own device:
+  - Sign-off is one step from Home.
+  - An **axe audit** (`@axe-core/playwright` 4.11.0, WCAG 2 A/AA) of the layout's own parts finds no serious or critical issue.
+  - On floor: the late task leads, and Mark done then Undo returns it.
+  - On bridge: the rail is a keyboard path.
+- `design-systems.spec.js` no longer uses fixed sleeps. `settle()` waits for two frames and every finite animation instead. It also covers the Mass Weed tablet menu and the labelled rail.

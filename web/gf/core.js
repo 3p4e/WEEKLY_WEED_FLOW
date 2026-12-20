@@ -616,6 +616,11 @@ GF.applyDeptPalette = (themeId) => {
     d.color = pal ? pal[i % pal.length] : d.color0;
   });
 };
+// A tiny event bus (review 2026-12-20): new shell parts listen here instead of wrapping
+// GF.render.all again. GF.on('theme', fn) runs after a theme is applied.
+GF._bus = GF._bus || {};
+GF.on = (ev, fn) => { (GF._bus[ev] = GF._bus[ev] || []).push(fn); };
+GF.emit = (ev, arg) => { (GF._bus[ev] || []).slice().forEach(fn => { try { fn(arg); } catch (e) { console.error(e); } }); };
 GF.setTheme = (name, opts) => {
   name = GF.healTheme(name);   // exclusive Mass Weed: retired/unknown ids heal to the identity
   const root = document.documentElement;
@@ -633,6 +638,7 @@ GF.setTheme = (name, opts) => {
   GF.syncThemeBtn();
   // Re-tint the 3D leaf logos to the new skin's tokens, in place.
   if (GF.leafFX && GF.leafFX.retintAll) GF.leafFX.retintAll(name);
+  GF.emit('theme', name);
   if (!(opts && opts.silent) && GF.toast) {
     const t = GF.themeById(name);
     GF.toast((GF.state.lang === 'mk' ? 'Тема: ' : 'Theme: ') + (t ? t.name : name), 'info');
@@ -686,6 +692,11 @@ GF.openThemePicker = () => {
               style="${i === acc ? 'border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)' : ''}">
               <span style="width:12px;height:12px;border-radius:6px;background:${a.hex}"></span>${GF.esc(L(a.en, a.mk))}</button>`).join('')}
         </div>
+        ${GF.layoutChoices ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap" id="gf-layout-pick">
+          <span style="min-width:72px;font-size:13px;color:var(--ink-3)">${L('Layout', 'Распоред')}</span>
+          ${GF.layoutChoices().map(c => `<button class="btn btn-sm" data-layout-pick="${c.id}" aria-pressed="${c.on}" onclick="GF.pickLayout('${c.id}')"
+              title="${GF.esc(c.hint)}" style="${c.on ? 'border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)' : ''}">${GF.esc(c.label)}</button>`).join('')}
+        </div>` : ''}
       </div>
     </div>`;
   GF.openModal('gf-theme-modal');

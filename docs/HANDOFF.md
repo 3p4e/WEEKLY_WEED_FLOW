@@ -10,10 +10,25 @@
   - **Greenhouse:** pills, a bottom tab bar under 1100px, and "Do this next" on Home.
   - **Mass Weed:** an icon rail and a live strip from 1200px; chips and a bottom bar below that.
   - **Almanac:** a dateline, a margin on Home, and a footer line on phones.
-- New file: `web/gf/layouts.js`. Service-worker shell is now `wwf-shell-v3.143.0`.
+- New file: `web/gf/layouts.js`. Service-worker shell is now `wwf-shell-v3.145.0`.
 - Checks run locally: frontend unit tests pass; full e2e 26 passed, 2 skipped.
 - **A review against the plan, walking the app as a user, fixed six problems.** The list is in the design doc, "Checked against the plan".
 - **The four plan items that were missing are now built.** These are the Mass Weed registers and floor panels, the Greenhouse leaf vine and "More" tab, and the department in the Almanac dateline. Everything in the proposal is now built.
+- **Critical review and its P0/P1 fixes are done** (design doc, "Critical review and the P0/P1 fixes"):
+  - The layout is now a per-device choice: Automatic, Follow the look, or Floor / Bridge / Page, from Look → Layout or `?layout=`.
+  - "Do this next" puts late tasks first and has an Undo.
+  - The Mass Weed rail is labelled.
+  - The Mass Weed tablet no longer shows two menus.
+  - The 44px rule no longer touches tables.
+  - `layouts.css` is split out of `anatomy.css`.
+  - `GF.on` / `GF.emit` event bus added.
+  - 210 dead blocks pruned from `mass-weed.css`; computed styles of 12,858 elements matched before and after.
+  - New journey and axe e2e tests; no fixed sleeps in the design-systems spec.
+- **Still open:**
+  - A touch design for register entry.
+  - "Do this next" routing to the register or sign-off step (needs a task field the backend does not have).
+  - Moving the ~50 `GF.render.all` wrappers onto the bus.
+  - Sessions with real floor and QC users.
 - PR #62 is **not merged**. Merge only on the owner's ask.
 
 ## 2026-12-19 (night) — PR #60 merged to `main`

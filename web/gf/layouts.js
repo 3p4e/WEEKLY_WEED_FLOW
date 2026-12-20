@@ -122,11 +122,50 @@
     tip.textContent = lab ? lab.textContent.trim() : ''; tip.style.left = (r.right + 10) + 'px'; tip.style.top = (r.top + r.height / 2) + 'px'; tip.hidden = false;
   }
 
+  // Layout is its own choice, per device (review 2026-12-20). The look no longer decides it alone:
+  //   auto   (default) touch screens up to 1100px get the floor layout; elsewhere the look's own layout
+  //   look   always the look's own layout (the first behaviour)
+  //   floor | bridge | page   pinned on this device, e.g. a shared grow-room tablet
+  // ?layout=floor in the address pins it too, for kiosks.
+  var LOOK = { greenhouse: 'floor', massweed: 'bridge', almanac: 'page' };
+  var PREFS = ['auto', 'look', 'floor', 'bridge', 'page'];
+  var pref = function () {
+    var q = /[?&]layout=(\w+)/.exec(location.search);
+    if (q && PREFS.indexOf(q[1]) >= 0) { try { localStorage.setItem('gf_layout', q[1]); } catch (e) { } return q[1]; }
+    var v; try { v = localStorage.getItem('gf_layout'); } catch (e) { }
+    return PREFS.indexOf(v) >= 0 ? v : 'auto';
+  };
+  var touch = function () { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); };
+  GF.resolveLayout = function () {
+    var p = pref(), own = LOOK[sys()] || '';
+    if (p === 'floor' || p === 'bridge' || p === 'page') return p;
+    if (p === 'auto' && own && touch() && innerWidth <= 1100) return 'floor';
+    return own;
+  };
+  GF.layoutChoices = function () {
+    var p = pref();
+    return [
+      { id: 'auto', label: AL('Automatic', 'Автоматски'), hint: AL('Touch screens get big tabs; otherwise the look\'s own layout', 'Екраните на допир добиваат големи јазичиња; инаку распоредот на изгледот') },
+      { id: 'look', label: AL('Follow the look', 'Според изгледот'), hint: AL('Always the look\'s own layout', 'Секогаш распоредот на изгледот') },
+      { id: 'floor', label: AL('Floor', 'Под'), hint: AL('Big tabs at the bottom, for tablets and gloves', 'Големи јазичиња долу, за таблети и ракавици') },
+      { id: 'bridge', label: AL('Bridge', 'Мост'), hint: AL('Icon rail and live numbers, for a control room', 'Икони и броеви во живо, за контролна соба') },
+      { id: 'page', label: AL('Page', 'Страница'), hint: AL('A reading column with a margin, for a desk', 'Колона за читање со маргина, за биро') },
+    ].map(function (c) { c.on = c.id === p; return c; });
+  };
+  GF.pickLayout = function (v) {
+    try { localStorage.setItem('gf_layout', v); } catch (e) { }
+    sync(); if (GF.openThemePicker && document.getElementById('gf-theme-modal')) GF.openThemePicker();
+  };
+
+  var rendering = false;
   function sync() {
-    var s = sys(), root = document.documentElement;
-    var layout = s === 'greenhouse' ? 'floor' : s === 'massweed' ? 'bridge' : s === 'almanac' ? 'page' : '';
+    var root = document.documentElement, layout = GF.resolveLayout();
+    var was = root.dataset.layout || '';
     if (layout) root.dataset.layout = layout; else delete root.dataset.layout;
+    if (GF.state) GF.state.layout = layout;
     railA11y();
+    // a view that arranges itself per layout (Home) has to draw again when the layout changes
+    if (was !== layout && !rendering && GF.render && GF.render.all && GF.state && GF.state.view) { rendering = true; try { GF.render.all(); } catch (e) { /* not signed in yet */ } finally { rendering = false; } }
     if (!layout) return;
     places();
     if (layout === 'page') dateline();
@@ -151,8 +190,8 @@
       GF.render.all = function () { var r = all.apply(this, arguments); try { sync(); } catch (e) { /* a layout piece never breaks a render */ } return r; };
     }
     // the theme (setTheme) and the language change without a full render
-    if (window.MutationObserver) new MutationObserver(function () { try { sync(); } catch (e) { } })
-      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'lang'] });
+    if (GF.on) GF.on('theme', function () { try { sync(); } catch (e) { } });
+    var rt = 0; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { try { sync(); } catch (e) { } }, 150); });
     var nav = document.getElementById('nav');   // badges arrive after the rail is drawn
     if (nav && window.MutationObserver) new MutationObserver(function () { railA11y(); if (document.documentElement.dataset.layout) places(); })
       .observe(nav, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });

@@ -249,19 +249,25 @@
       </div>` : '';
     // "Do this next" (Greenhouse, the floor layout): the first open task of today, with one big
     // button. Every system receives it; anatomy.css shows it only where the layout calls for it.
-    const nx = open[0];
+    // Ranking (review 2026-12-20): a task past its date comes first, oldest first, from any week, then
+    // today's open tasks by priority. Only today's tasks used to count, so the most urgent work never showed.
+    const todayIso = GF.facilityToday();
+    const late = (GF.state.tasks || []).filter(t => !t.archived && t.status !== 'done' && t.due && t.due < todayIso
+      && (t.owner === meId() || (t.helpers || []).includes(meId()))).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
+    const queue = late.concat(open.filter(t => late.indexOf(t) < 0));
+    const nx = queue[0];
     const next = nx ? `
       <div class="md-next" id="md-next">
-        <div class="md-next__k">${AL('Do this next', 'Направи го ова следно')}</div>
+        <div class="md-next__k">${AL('Do this next', 'Направи го ова следно')}${nx.due && nx.due < todayIso ? ` · <span class="md-next__late">${AL('past its date', 'поминат рок')}</span>` : ''}</div>
         <div class="md-next__t">${GF.esc(nx.title)}</div>
-        <div class="md-next__m">${GF.esc(GF.depAbbr(nx.dept))}${nx.due ? ' · ' + AL('due', 'рок') + ' ' + GF.esc(nx.due) : ''}${open.length > 1 ? ' · ' + (open.length - 1) + ' ' + AL('more today', 'уште денес') : ''}</div>
-        <button type="button" class="btn btn-primary md-next__go" onclick="GF.toggleDone('${nx.id}')">${GF.icon('check', 'icon', 'currentColor')}<span>${AL('Mark done', 'Означи завршено')}</span></button>
+        <div class="md-next__m">${GF.esc(GF.depAbbr(nx.dept))}${nx.due ? ' · ' + AL('due', 'рок') + ' ' + GF.esc(nx.due) : ''}${queue.length > 1 ? ' · ' + (queue.length - 1) + ' ' + AL('more after this', 'уште потоа') : ''}</div>
+        <button type="button" class="btn btn-primary md-next__go" onclick="GF.WWF.mdDone('${nx.id}')">${GF.icon('check', 'icon', 'currentColor')}<span>${AL('Mark done', 'Означи завршено')}</span></button>
       </div>` : '';
     // Mass Weed ("the bridge") Home is a panel grid: besides today and the week, a registers panel
     // (from /me/week, already loaded) and the floor figures (the facility totals the Floor screen
     // reads; loaded once, and only in this layout and for a role that can open the Floor).
     let panels = '';
-    if (document.documentElement.dataset.layout === 'bridge') {
+    if (GF.state.layout === 'bridge') {   // set by layouts.js (GF.resolveLayout)
       const w = st.week, r = w && w.report;
       const reg = r ? `<div class="panel md-pan" id="md-registers">
           <div class="panel-head"><span class="ttl">${AL('Registers', 'Регистри')}</span><span class="cnt">${GF.esc(dm(w.deadline))}</span></div>
@@ -303,6 +309,24 @@
           ${done.length ? `<div class="nav-group" style="padding:12px 0 4px">${AL('Completed earlier', 'Завршено претходно')}</div>${done.map(row).join('')}` : ''}
         </div>
       </div>${panels}</div>`;
+  };
+
+  // Mark done with an undo (review 2026-12-20): one tap with a glove must not finish a task for good.
+  // Undo puts the previous status back through the same audited status path.
+  GF.WWF.mdDone = (id) => {
+    const t = GF.task && GF.task(id); if (!t) return;
+    const prev = t.status;
+    GF.setStatus(id, 'done');
+    GF.render.all();
+    const c = document.getElementById('toasts'); if (!c) return;
+    const el = document.createElement('div');
+    el.className = 'toast success md-undo'; el.setAttribute('role', 'status');
+    el.innerHTML = `<span>${AL('Marked done', 'Означено завршено')}: ${GF.esc(t.title)}</span>
+      <button type="button" class="btn btn-sm">${AL('Undo', 'Врати')}</button>`;
+    const gone = () => el.remove();
+    el.querySelector('button').onclick = () => { GF.setStatus(id, prev); GF.render.all(); gone(); };
+    c.appendChild(el);
+    setTimeout(gone, 8000);
   };
 
   GF.WWF.mdAck = async (taskId, accepted) => {
