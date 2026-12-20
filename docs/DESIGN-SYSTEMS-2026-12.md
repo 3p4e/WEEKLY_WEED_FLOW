@@ -266,3 +266,28 @@ Seed, through the real API:
 - **Destruction:** two waste manifests, one sealed with two lines and a draft.
 
 All four screens render correctly with data in all three systems. One bug turned up: in Mass Weed the selected tab (for example "Inbox (4)") was dark text on a dark ground, because the Mass Weed tab rule hid the selected colour. Fixed.
+
+### Review and fixes 2026-12-20
+
+A full review of the three systems in a real browser (six themes, three accents, five screens, phone width, keyboard focus, text contrast, reduced motion) found these problems. All are fixed.
+
+**Serious**
+- **Greenhouse main buttons were unreadable.** They took the page's body text colour, not the text-on-action colour: 2.5:1 on light, 1.4:1 on dark. The unit test had checked the colour pair on paper, not the drawn button. Fixed, and the lighter gradient stop and the hover fill were adjusted so white text keeps at least 4.5:1 at both.
+- **Mass Weed showed no keyboard focus ring.** The cut corners (`clip-path` and a mask) clip an outside outline. The ring is now drawn inside the shape in two tones, so it reads on any fill.
+- **The search box showed no focus in any system.** Each system now draws its own focus on `.search:focus-within`.
+- **Two background animations broke the rule "transform and opacity only".** Mass Weed's star field moved a background position and repainted constantly. Greenhouse's bubbles morphed their shape under a blur. The star field is now one tiled layer moved with a transform, and pointer parallax uses the separate `translate` property. The bubbles move with a transform only.
+
+**Smaller**
+- **Fixed colours outside the palettes.** Plant-phase colours (Cultivation, Facility), priority tags, avatar initials and empty-state text had fixed neon values. Phase colours follow the system (`GF.PHASE_PALETTES`, ≥4.5:1). Priority tags use each system's tested soft/foreground pairs. Avatar initials pick white or near-black by contrast. Empty-state text uses the readable grey.
+- **Phone top bar.** It needed about 350px of sideways scrolling. Today, Language, Assistant, Module, Look and Settings now sit behind one "more" button (`#hdr-more`), and the bar fits at 390px in all six themes.
+- **Mass Weed light.** The inactive language toggle is now readable.
+
+**New regression tests** (`web/e2e/tests/design-systems.spec.js`), which measure what is drawn:
+- main-button text contrast on all 18 theme and accent combinations, including hover;
+- keyboard focus on buttons (including the filled ones) and the search box in every system;
+- the phone top bar fits and the "more" menu opens the look picker;
+- with reduced motion on, nothing moves.
+
+Unit tests were added for the phase palettes and the avatar text colour. Counts: 840 frontend tests, 25 browser tests.
+
+**Not changed (a design decision):** the three systems still share one page layout. They differ in colour, type, shape, part design and motion. The options and who decides are in the review reply of 2026-12-20.

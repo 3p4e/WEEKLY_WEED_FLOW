@@ -76,14 +76,14 @@
   // Must stay in step with _PHASES in app/api/cultivation.py and the
   // plant_batches_phase_check in migration 0045.
   const PHASES = [
-    { key: 'nursery',   en: 'Nursery',    mk: 'Расадник',   color: '#2FD9D9' },
-    { key: 'clone',     en: 'Clones',     mk: 'Клонови',    color: '#2BE8A0' },
-    { key: 'veg',       en: 'Vegetation', mk: 'Вегетација', color: '#3FA34D' },
-    { key: 'flower',    en: 'Flowering',  mk: 'Цветање',    color: '#E0A73E' },
-    { key: 'mother',    en: 'Mothers',    mk: 'Мајки',      color: '#C89BF0' },
-    { key: 'drying',    en: 'Drying',     mk: 'Сушење',     color: '#8296B4' },
-    { key: 'harvested', en: 'Harvested',  mk: 'Ожнеано',    color: '#5B7A9E' },
-    { key: 'destroyed', en: 'Destroyed',  mk: 'Уништено',   color: '#E5484D' },
+    { key: 'nursery',   en: 'Nursery',    mk: 'Расадник',   get color() { return GF.phaseColor('nursery', '#2FD9D9'); } },
+    { key: 'clone',     en: 'Clones',     mk: 'Клонови',    get color() { return GF.phaseColor('clone', '#2BE8A0'); } },
+    { key: 'veg',       en: 'Vegetation', mk: 'Вегетација', get color() { return GF.phaseColor('veg', '#3FA34D'); } },
+    { key: 'flower',    en: 'Flowering',  mk: 'Цветање',    get color() { return GF.phaseColor('flower', '#E0A73E'); } },
+    { key: 'mother',    en: 'Mothers',    mk: 'Мајки',      get color() { return GF.phaseColor('mother', '#C89BF0'); } },
+    { key: 'drying',    en: 'Drying',     mk: 'Сушење',     get color() { return GF.phaseColor('drying', '#8296B4'); } },
+    { key: 'harvested', en: 'Harvested',  mk: 'Ожнеано',    get color() { return GF.phaseColor('harvested', '#5B7A9E'); } },
+    { key: 'destroyed', en: 'Destroyed',  mk: 'Уништено',   get color() { return GF.phaseColor('destroyed', '#E5484D'); } },
   ];
   const TERMINAL = ['harvested', 'destroyed'];
   // The production path and its optional stops — mirrors _PATH /
@@ -110,8 +110,8 @@
   const PLANT_STATUS = {
     active:    { en: 'Active',    mk: 'Активно',  color: '#2BE8A0' },
     culled:    { en: 'Culled',    mk: 'Отфрлено', color: '#E0A73E' },
-    destroyed: { en: 'Destroyed', mk: 'Уништено', color: '#E5484D' },
-    harvested: { en: 'Harvested', mk: 'Ожнеано',  color: '#5B7A9E' },
+    destroyed: { en: 'Destroyed', mk: 'Уништено', get color() { return GF.phaseColor('destroyed', '#E5484D'); } },
+    harvested: { en: 'Harvested', mk: 'Ожнеано',  get color() { return GF.phaseColor('harvested', '#5B7A9E'); } },
     moved:     { en: 'Moved',     mk: 'Преместено', color: '#8296B4' },
   };
 
@@ -308,7 +308,7 @@
         <span style="width:8px;height:8px;border-radius:50%;background:${p.color}"></span>
         ${GF.esc(AL(p.en, p.mk))} <strong>${tally[p.key]}</strong></span>`).join('');
     const gap = plannedAll > madeAll
-      ? `<div style="color:#E0A73E;font-size:11px;margin-top:4px">${AL(
+      ? `<div style="color:var(--amber-fg,#E0A73E);font-size:11px;margin-top:4px">${AL(
           `${plannedAll - madeAll} planned plants have no id yet`,
           `${plannedAll - madeAll} планирани растенија се уште без ID`)}</div>`
       : '';
@@ -358,8 +358,8 @@
   ];
   const PLAN_POS = { clone: 1, nursery: 2, veg: 3, flower: 4, drying: 6, harvested: 7 };
   const WHO = {
-    cultivation: { en: 'cultivation', mk: 'одгледување', color: '#3FA34D' },
-    production:  { en: 'production',  mk: 'производство', color: '#E0A73E' },
+    cultivation: { en: 'cultivation', mk: 'одгледување', get color() { return GF.phaseColor('veg', '#3FA34D'); } },
+    production:  { en: 'production',  mk: 'производство', get color() { return GF.phaseColor('flower', '#E0A73E'); } },
   };
 
   // Which clone run fed this batch, if the propagation record says so.

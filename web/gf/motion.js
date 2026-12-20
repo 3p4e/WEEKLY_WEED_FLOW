@@ -57,12 +57,47 @@
     if (raf || sys() !== 'massweed') return;
     raf = requestAnimationFrame(function () {
       raf = 0; var s = document.querySelector('.ds-stars');
-      if (s) s.style.transform = 'translate3d(' + ((e.clientX / innerWidth - .5) * -24) + 'px,' + ((e.clientY / innerHeight - .5) * -24) + 'px,0)';
+      if (s) s.style.translate = ((e.clientX / innerWidth - .5) * -24) + 'px ' + ((e.clientY / innerHeight - .5) * -24) + 'px';
     });
   }
 
+  // Phone top bar: assistant, module and look move behind one "more" button (<= 880px),
+  // so the bar fits and nothing sits off-screen. The originals keep their handlers.
+  function moreMenu() {
+    var anchor = document.getElementById('header-avatar'); if (!anchor || document.getElementById('hdr-more')) return;
+    var mk = function () { return (GF.state && GF.state.lang) === 'mk'; };
+    // [selector of the original control, English, Macedonian]; the originals keep their own handlers
+    var items = [['#today-btn', 'Today', 'Денес'], ['#lang-toggle-proxy', 'Language', 'Јазик'], ['#assistant-btn', 'Assistant', 'Асистент'],
+      ['#module-btn', 'Module', 'Модул'], ['#theme-btn', 'Look', 'Изглед'], ['.header .icon-btn[onclick*="openSettings"]', 'Settings', 'Поставки']];
+    var b = document.createElement('button'); b.id = 'hdr-more'; b.type = 'button'; b.className = 'icon-btn';
+    b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-label', mk() ? 'Повеќе' : 'More'); b.setAttribute('aria-expanded', 'false'); b.innerHTML = '<span aria-hidden="true">⋯</span>';
+    anchor.parentNode.insertBefore(b, anchor);
+    var menu = document.createElement('div'); menu.id = 'hdr-more-menu'; menu.setAttribute('role', 'menu'); menu.hidden = true; document.body.appendChild(menu);
+    var close = function () { menu.hidden = true; b.setAttribute('aria-expanded', 'false'); };
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (!menu.hidden) { close(); return; }
+      b.setAttribute('aria-label', mk() ? 'Повеќе' : 'More');
+      menu.innerHTML = '';
+      items.forEach(function (it) {
+        var orig;
+        if (it[0] === '#lang-toggle-proxy') {   // the language switch: offer the language that is not active
+          orig = mk() ? document.getElementById('lang-en') : document.getElementById('lang-mk');
+          if (!orig) return; var label = mk() ? 'English' : 'Македонски';
+        } else { orig = document.querySelector(it[0]); var label = mk() ? it[2] : it[1]; }
+        if (!orig || orig.hidden || orig.style.display === 'none') return;
+        var x = document.createElement('button'); x.type = 'button'; x.setAttribute('role', 'menuitem'); x.textContent = label;
+        x.addEventListener('click', function () { close(); orig.click(); }); menu.appendChild(x);
+      });
+      menu.hidden = false; b.setAttribute('aria-expanded', 'true');
+      var f = menu.querySelector('button'); if (f) f.focus();
+    });
+    document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target)) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { close(); b.focus(); } });
+  }
+
   function boot() {
-    layers();
+    layers(); moreMenu();
     GF.dsSeg();
     if (!reduce && finePointer) {
       document.addEventListener('pointermove', onMove, { passive: true });

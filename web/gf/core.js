@@ -593,7 +593,22 @@ GF.DEPT_PALETTES = {
   'greenhouse':      ['#2E8B3A','#5A8E1F','#A86A00','#00796B','#1F6FB0','#7A4FD0','#C0501A','#0E7398','#B8336B','#5F6F5A','#7A6A4F'],
   'greenhouse-dark': ['#8EE08E','#C2EE98','#F2B95C','#6FE0CF','#8EC2FF','#C8A8FF','#FF9E6B','#7FD0F0','#FF8EB8','#B4C2AC','#D6C49A'],
 };
+// Plant-phase colours per system, used as TEXT and dots on that system's surface (each >= 4.5:1, tests/frontend/dept-palettes.test.js).
+GF.PHASE_KEYS = ['nursery', 'clone', 'veg', 'flower', 'mother', 'drying', 'harvested', 'destroyed'];
+GF.PHASE_PALETTES = {
+  'almanac':         ['#1F6F78', '#1B6B4A', '#4E7A2A', '#9A6A12', '#6B4FA8', '#4C5866', '#2D5F8A', '#A12D22'],
+  'almanac-dark':    ['#7CCFD6', '#7FD6A8', '#B5D98A', '#E6B167', '#C9B6F2', '#A9B4BF', '#93BCF2', '#F2917F'],
+  'massweed-dark':   ['#2FD9D9', '#4FE0A0', '#8BE36A', '#F2B33D', '#B79BFF', '#8FA8BE', '#6FA8DC', '#FF6B6F'],
+  'massweed-light':  ['#0A6F78', '#0F7A50', '#3F7A12', '#8A5600', '#5A3FB8', '#45607A', '#1F5FA8', '#B4232A'],
+  'greenhouse':      ['#00796B', '#1E7A34', '#4F7A12', '#9A6000', '#6B3FC0', '#5F6F5A', '#1A5F9C', '#B3261E'],
+  'greenhouse-dark': ['#6FE0CF', '#8EE08E', '#C2EE98', '#F2B95C', '#C8A8FF', '#B4C2AC', '#8EC2FF', '#FF8A80'],
+};
+GF.PHASE_COLORS = null;
+// A phase's colour on the active system, or `fallback` (the original fixed colour) on any other theme.
+GF.phaseColor = (key, fallback) => (GF.PHASE_COLORS && GF.PHASE_COLORS[key]) || fallback;
 GF.applyDeptPalette = (themeId) => {
+  const pp = GF.PHASE_PALETTES[themeId];
+  GF.PHASE_COLORS = pp ? Object.fromEntries(GF.PHASE_KEYS.map((k, i) => [k, pp[i]])) : null;
   const pal = GF.DEPT_PALETTES[themeId];
   (GF.DEPTS || []).forEach((d, i) => {
     if (!d.color0) d.color0 = d.color;

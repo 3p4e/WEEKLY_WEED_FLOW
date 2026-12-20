@@ -29,12 +29,12 @@
                    colour: 'zone', zone: '', grade: '', q: '', zoom: 1, sel: null, room: null };
 
   const PHASES = {
-    nursery: { en: 'Nursery',   mk: 'Расадник',   color: '#7FD9C4' },
-    clone:  { en: 'Clones',     mk: 'Клонови',    color: '#2BE8A0' },
-    veg:    { en: 'Vegetation', mk: 'Вегетација', color: '#3FA34D' },
-    flower: { en: 'Flowering',  mk: 'Цветање',    color: '#E0A73E' },
-    mother: { en: 'Mothers',    mk: 'Мајки',      color: '#C89BF0' },
-    drying: { en: 'Drying',     mk: 'Сушење',     color: '#8296B4' },
+    nursery: { en: 'Nursery',   mk: 'Расадник',   get color() { return GF.phaseColor('nursery', '#7FD9C4'); } },
+    clone:  { en: 'Clones',     mk: 'Клонови',    get color() { return GF.phaseColor('clone', '#2BE8A0'); } },
+    veg:    { en: 'Vegetation', mk: 'Вегетација', get color() { return GF.phaseColor('veg', '#3FA34D'); } },
+    flower: { en: 'Flowering',  mk: 'Цветање',    get color() { return GF.phaseColor('flower', '#E0A73E'); } },
+    mother: { en: 'Mothers',    mk: 'Мајки',      get color() { return GF.phaseColor('mother', '#C89BF0'); } },
+    drying: { en: 'Drying',     mk: 'Сушење',     get color() { return GF.phaseColor('drying', '#8296B4'); } },
   };
   const KINDS = {
     clone: { en: 'Clone', mk: 'Клонирање' },

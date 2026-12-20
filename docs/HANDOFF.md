@@ -11,7 +11,7 @@
 - **When production comes back, deploy backend and frontend together.** Read the running tags off the host; do not trust the docs for them. The deploy includes:
   - tasks migration **0079** (`register_rows.system_source`, for the linked register sections);
   - the `/me` prefix in `web/nginx.conf`, so the frontend image must be rebuilt with the backend;
-  - service-worker shell `wwf-shell-v3.136.6`.
+  - service-worker shell `wwf-shell-v3.138.0`.
 
   DocEngine is unchanged by PR #60.
 - The backend suite was not run locally in full this session. It passed in CI on `17f867a`.
@@ -54,6 +54,18 @@
 - Start the e2e backend and nginx (see `CLAUDE.md`).
 - Log in as any role and set `gf_theme` to `almanac`, `massweed-dark` or `greenhouse`.
 - `GF.DEMO.enter()` loads a fully seeded demo org. The demo throttles repeated starts per address; restarting the backend clears it.
+
+**Review and fixes, 2026-12-20** (details in `docs/DESIGN-SYSTEMS-2026-12.md`)
+- A full review of the three systems found and fixed:
+  - Greenhouse main-button text contrast;
+  - the missing keyboard focus ring in Mass Weed;
+  - the search box showing no focus;
+  - two repaint-heavy background animations;
+  - fixed neon colours (phases, priority tags, avatars);
+  - an oversized phone top bar.
+- `web/e2e/tests/design-systems.spec.js` now measures the drawn result: contrast, focus, phone bar, reduced motion.
+- Service-worker shell is now `wwf-shell-v3.138.0`.
+- **Open design decision:** the three systems share one page layout. See the design doc.
 
 **Still open (owner's call)**
 - Restore production and deploy (see above).

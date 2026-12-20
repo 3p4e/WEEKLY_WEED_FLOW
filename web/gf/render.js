@@ -1,9 +1,16 @@
 /* render.js — all DOM rendering. Global: GF.render */
 window.GF = window.GF || {};
 
+// Initials take whichever of white or near-black reads better on the person's colour (WCAG ratio).
+GF.avatarInk = (bg) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(bg || '').trim()); if (!m) return '#fff';
+  const n = parseInt(m[1], 16), f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const L = 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
+  return (1.05 / (L + 0.05)) >= ((L + 0.05) / 0.0565) ? '#fff' : '#0B1512';   // 0.0565 = luminance of #0B1512 plus 0.05
+};
 GF.avatar = (id, size = 28, ring) => {
   const p = GF.PEOPLE[id] || { init: '?', bg: '#5F8575', name: '' };
-  return `<div class="avatar" title="${GF.esc(p.name)}" style="width:${size}px;height:${size}px;background:${p.bg};
+  return `<div class="avatar" title="${GF.esc(p.name)}" style="width:${size}px;height:${size}px;background:${p.bg};color:${GF.avatarInk(p.bg)};
     font-size:${size * 0.38}px${ring ? `;box-shadow:0 0 0 2px #060F0B,0 0 0 4px ${p.bg}40` : ''}">${GF.esc(p.init)}</div>`;
 };
 GF.avatars = (ids, size = 26) => `<div class="avatars">${ids.map(i => GF.avatar(i, size)).join('')}</div>`;
