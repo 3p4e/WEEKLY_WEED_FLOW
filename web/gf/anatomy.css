@@ -121,13 +121,16 @@
   background: radial-gradient(900px 500px at 80% -10%, rgba(var(--k-action-rgb), .12), transparent 60%), linear-gradient(var(--k-bg), #F2F6FA);
   background-attachment: fixed;
 }
-/* star field: two drifting layers that shift with the pointer (motion.js) */
+/* star field: one tiled layer that drifts by exactly one tile with a transform (GPU-composited, no repaint);
+   the pointer parallax uses the separate `translate` property (motion.js) so the two compose. */
 :root[data-theme="massweed-dark"] .ds-stars { display: block; }
-.ds-stars { display: none; position: fixed; inset: -10%; pointer-events: none; z-index: 0; opacity: .32;
+.ds-stars { display: none; position: fixed; top: -420px; left: -420px; width: calc(100% + 420px); height: calc(100% + 420px); pointer-events: none; z-index: 0; opacity: .32;
   background-image: radial-gradient(1px 1px at 20% 30%, #9BE6FF 50%, transparent 51%), radial-gradient(1px 1px at 70% 80%, #fff 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 45% 60%, #5EC8F0 50%, transparent 51%);
-  background-size: 260px 260px, 340px 340px, 420px 420px; animation: ds-mw-drift 160s linear infinite; }
-@keyframes ds-mw-drift { to { background-position: -260px -120px, -340px 160px, 420px -210px; } }
+    radial-gradient(1.5px 1.5px at 45% 60%, #5EC8F0 50%, transparent 51%), radial-gradient(1px 1px at 85% 15%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 10% 85%, #9BE6FF 50%, transparent 51%), radial-gradient(1.5px 1.5px at 60% 8%, #5EC8F0 50%, transparent 51%),
+    radial-gradient(1px 1px at 33% 92%, #fff 50%, transparent 51%);
+  background-size: 420px 420px; will-change: transform; animation: ds-mw-drift 160s linear infinite; }
+@keyframes ds-mw-drift { to { transform: translate3d(420px, 420px, 0); } }
 /* type: tall narrow capitals for headings and labels; body text stays in sentence case */
 :root[data-theme^="massweed"] :is(h1, h2, h3, .view-title, .panel-head .ttl, .btn, .nav-item, th, .gf-tile .t) { text-transform: uppercase; letter-spacing: .07em; }
 :root[data-theme^="massweed"] .view-title { font-size: 34px; font-weight: 700; padding-bottom: 10px; position: relative; }
@@ -268,11 +271,11 @@
 /* floating bubbles: two soft blobs drift slowly behind the content */
 :root[data-theme^="greenhouse"] .ds-blobs { display: block; }
 .ds-blobs { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-.ds-blobs i { position: absolute; width: 420px; height: 420px; border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%; filter: blur(40px); opacity: .22;
+.ds-blobs i { position: absolute; width: 420px; height: 420px; border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%; filter: blur(40px); opacity: .22; will-change: transform;
   background: var(--k-action, #256B29); animation: ds-gh-blob 28s ease-in-out infinite alternate; }
 .ds-blobs i:nth-child(1) { top: -120px; right: -80px; }
 .ds-blobs i:nth-child(2) { bottom: -160px; left: 10%; background: #F2B95C; animation-duration: 36s; }
-@keyframes ds-gh-blob { to { transform: translate3d(-60px, 40px, 0) rotate(40deg) scale(1.12); border-radius: 58% 42% 37% 63% / 56% 59% 41% 44%; } }
+@keyframes ds-gh-blob { to { transform: translate3d(-60px, 40px, 0) rotate(40deg) scale(1.12); } }   /* transform only: the blurred layer is composited once, never repainted */
 /* buttons: thick, soft, pressable pills with a lip underneath; pressing squashes them like jelly */
 :root[data-theme^="greenhouse"] .btn {
   border-radius: 999px; font-weight: 700; border: 0; background: var(--k-surface); color: var(--k-ink);
@@ -280,12 +283,12 @@
   transition: transform 220ms var(--ds-spring), box-shadow 160ms ease;
 }
 :root[data-theme^="greenhouse"] :is(.btn-primary, .btn-orange) {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--k-action) 80%, #fff), var(--k-action));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--k-action) 90%, #fff), var(--k-action));
   box-shadow: 0 4px 0 var(--k-action-hover), 0 10px 20px -8px rgba(var(--k-action-rgb), .6), inset 0 1px 0 rgba(255, 255, 255, .35);
 }
 @media (hover: hover) and (pointer: fine) {
   :root[data-theme^="greenhouse"] .btn:hover { transform: translateY(-2px) scale(1.02); background-color: var(--k-surface); }
-  :root[data-theme^="greenhouse"] :is(.btn-primary, .btn-orange):hover { background: linear-gradient(180deg, color-mix(in srgb, var(--k-action) 70%, #fff), var(--k-action)); }
+  :root[data-theme^="greenhouse"] :is(.btn-primary, .btn-orange):hover { background: linear-gradient(180deg, color-mix(in srgb, var(--k-action-hover) 90%, #fff), var(--k-action-hover)); }
 }
 :root[data-theme^="greenhouse"] .btn:active { transform: translateY(3px) scale(1.04, .94); box-shadow: 0 0 0 var(--k-surface-3), inset 0 0 0 1.5px var(--k-line); transition-duration: 90ms; }
 :root[data-theme^="greenhouse"] :is(.btn-primary, .btn-orange):active { box-shadow: 0 0 0 var(--k-action-hover), inset 0 2px 4px rgba(0, 0, 0, .2); }
@@ -459,7 +462,6 @@
   :root .header :is(.btn, .icon-btn, .lang-toggle, #header-avatar, .hamburger) { flex: 0 0 auto; }
   :root .header :is(#newtask-btn, #voice-btn) { padding: 0 10px; min-width: 40px; }
   :root .header :is(#newtask-label, #voice-btn-label) { display: none; }
-  :root .header .lang-toggle { display: inline-flex; }
 }
 
 /* "This week so far" on the home screen */
@@ -538,3 +540,52 @@
 :root[data-theme^="massweed"] .ntf-tab.on { background: var(--k-action); color: var(--k-on-action); box-shadow: 0 0 14px rgba(var(--k-action-rgb), .5); }
 :root[data-theme^="greenhouse"] .ntf-tab { border-radius: 999px; border: 0; background: var(--k-surface-2); }
 :root[data-theme^="greenhouse"] .ntf-tab.on { background: var(--k-action); color: var(--k-on-action); box-shadow: 0 3px 0 var(--k-action-hover); }
+
+/* ═════════════ REVIEW FIXES (2026-12-20) ═════════════ */
+
+/* Greenhouse: primary buttons take the text-on-action colour (they had inherited the body ink: 1.4–2.6:1) */
+:root[data-theme^="greenhouse"] :is(.btn-primary, .btn-orange), :root[data-theme^="greenhouse"] :is(.btn-primary, .btn-orange):hover { color: var(--k-on-action); }
+:root[data-theme^="greenhouse"] .btn-ghost { color: var(--k-action-fg); }
+:root[data-theme^="greenhouse"] .gf-secbar [data-sec][aria-current], :root[data-theme^="greenhouse"] .chip-opt.on, :root[data-theme^="greenhouse"] .ntf-tab.on { color: var(--k-on-action); }
+
+/* Mass Weed: the cut corners clip an outside outline, so the focus ring is drawn INSIDE the shape, in two tones that read on any fill */
+:root[data-theme^="massweed"] :is(.btn, .ntf-tab, .chip-opt, .gf-tile, .gf-secbar :is(a, button), .lang-toggle span, .nav-badge):focus-visible {
+  outline: none; box-shadow: inset 0 0 0 2px var(--k-bg), inset 0 0 0 4px var(--k-action-hover); }
+:root[data-theme^="massweed"] .btn:focus-visible { outline: none; }
+
+/* the search box shows focus in every system (its input has no outline of its own) */
+:root[data-theme^="almanac"] .search:focus-within { border-bottom: 2px solid var(--k-action); }
+:root[data-theme^="massweed"] .search:focus-within { box-shadow: inset 0 0 0 2px var(--k-action); }
+:root[data-theme^="greenhouse"] .search:focus-within { box-shadow: 0 0 0 4px rgba(var(--k-action-rgb), .25), inset 0 0 0 2px var(--k-action); }
+
+/* Mass Weed light: the language switch reads on the light ground */
+:root[data-theme="massweed-light"] .lang-toggle { background: var(--k-surface-2); }
+:root[data-theme="massweed-light"] .lang-toggle span:not(.on) { color: var(--k-ink-2); }
+
+/* priority tags and empty-state text: the system's tested soft/foreground pairs instead of white on a fixed hue */
+:root:is([data-theme^="almanac"], [data-theme^="greenhouse"], [data-theme^="massweed"]) .prtag { box-shadow: none; }
+:root:is([data-theme^="almanac"], [data-theme^="greenhouse"], [data-theme^="massweed"]) .prtag.critical { background: var(--k-bad-soft); color: var(--k-bad-fg); }
+:root:is([data-theme^="almanac"], [data-theme^="greenhouse"], [data-theme^="massweed"]) .prtag.high { background: var(--k-warn-soft); color: var(--k-warn-fg); }
+:root:is([data-theme^="almanac"], [data-theme^="greenhouse"], [data-theme^="massweed"]) .prtag.medium { background: var(--k-action-soft); color: var(--k-action-fg); }
+:root:is([data-theme^="almanac"], [data-theme^="greenhouse"], [data-theme^="massweed"]) .prtag.low { background: var(--k-surface-3); color: var(--k-ink-2); }
+:root:is([data-theme^="almanac"], [data-theme^="greenhouse"], [data-theme^="massweed"]) :is(.fr-empty, .kempty, .dh-empty) { color: var(--k-ink-3); }
+
+/* phone top bar: assistant, module and look sit behind one "more" button; the bar then fits without sideways scrolling */
+#hdr-more { display: none; }
+#hdr-more-menu { position: fixed; top: 60px; right: 8px; z-index: 9999; min-width: 180px; padding: 6px; display: grid; gap: 2px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--k-radius, 10px); box-shadow: var(--sh-3, 0 12px 32px rgba(0,0,0,.35)); }
+#hdr-more-menu[hidden] { display: none; }
+#hdr-more-menu button { min-height: 44px; padding: 0 14px; text-align: left; background: none; border: 0; border-radius: var(--k-radius-sm, 8px); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+#hdr-more-menu button:hover, #hdr-more-menu button:focus-visible { background: var(--primary-soft); color: var(--primary-fg, var(--ink)); outline: none; }
+:root[data-theme^="massweed"] #hdr-more-menu { border-radius: 0; clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px); }
+:root[data-theme^="massweed"] #hdr-more-menu button { border-radius: 0; font-family: var(--k-font-head); text-transform: uppercase; letter-spacing: .1em; }
+:root[data-theme^="greenhouse"] #hdr-more-menu { border: 0; border-radius: 20px; }
+:root[data-theme^="greenhouse"] #hdr-more-menu button { border-radius: 999px; }
+@media (max-width: 880px) {
+  #hdr-more { display: inline-flex; align-items: center; justify-content: center; }
+  .header :is(#assistant-btn, #module-btn, #theme-btn, #today-btn, .lang-toggle, .icon-btn[onclick*="openSettings"]) { display: none !important; }
+  :root .header .search { flex: 1 1 110px; min-width: 110px; }
+  :root .header #hdr-more { width: 40px; min-width: 40px; padding: 0; }
+}
+
+/* Page layouts (data-layout) live in gf/layouts.css. */

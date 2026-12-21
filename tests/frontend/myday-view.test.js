@@ -189,3 +189,46 @@ test('This week: a late report is said in red, for the manager and for the execu
   assert.doesNotMatch(ex, /Not submitted yet/);
   h.close();
 });
+
+test('"Do this next" names the most urgent open task of today, with a Mark done button; none when nothing is open', () => {
+  const h = loadMyday();
+  const { GF } = h;
+  GF.state.tasks = [baseTask(GF, { id: 'T-low', title: 'Sweep room 3', status: 'todo', pr: 'low' }),
+    baseTask(GF, { id: 'T-hi', title: 'HPLC potency P050123', status: 'todo', pr: 'critical' })];
+  const html = GF.views.myday();
+  const m = /<div class="md-next" id="md-next">([\s\S]*?)<\/button>/.exec(html);
+  assert.ok(m, 'the card renders');
+  assert.ok(m[1].includes('HPLC potency P050123') && !m[1].includes('Sweep room 3'), 'the critical task comes first');
+  assert.ok(m[1].includes("GF.WWF.mdDone('T-hi')") && m[1].includes('1 more after this'), 'Mark done goes through the undo path');
+  assert.ok(html.startsWith('<div class="md-grid">') && html.includes('<div class="md-margin">'), 'the layout hooks are there');
+  GF.state.tasks = [baseTask(GF, { status: 'done', completed_date: GF.facilityToday() })];
+  assert.equal(GF.views.myday().includes('md-next'), false);
+  h.close();
+});
+
+test('"Do this next": a task past its date (any week) comes before today\'s tasks, oldest first', () => {
+  const h = loadMyday();
+  const { GF } = h;
+  GF.state.tasks = [baseTask(GF, { id: 'T-today', title: 'Today critical', status: 'todo', pr: 'critical' }),
+    baseTask(GF, { id: 'T-old', title: 'Late since June', status: 'todo', due: '2026-06-02', weekId: -40, days: [] }),
+    baseTask(GF, { id: 'T-older', title: 'Late since May', status: 'todo', due: '2026-05-04', weekId: -44, days: [] }),
+    baseTask(GF, { id: 'T-other', title: 'Someone else, late', status: 'todo', due: '2026-04-01', owner: 'u2', days: [] })];
+  const html = GF.views.myday();
+  const m = /<div class="md-next" id="md-next">([\s\S]*?)<\/button>/.exec(html);
+  assert.ok(m[1].includes('Late since May') && m[1].includes('past its date'), 'the oldest late task of mine leads');
+  assert.ok(m[1].includes('2 more after this'), 'the queue counts the other late task and today\'s');
+  h.close();
+});
+
+test('"Do this next" on a task finished elsewhere opens that screen first; Mark done stays as the second button', () => {
+  const h = loadMyday();
+  const { GF } = h;
+  GF.state.tasks = [baseTask(GF, { id: 'T-reg', title: 'Fill the drying log', status: 'todo', pr: 'high', attrs: { step: 'registers' } })];
+  const card = GF.views.myday().split('id="md-next"')[1].split('md-strip')[0];
+  assert.ok(card.includes(`data-step="registers"`) && card.includes("GF.setView('registers')"));
+  assert.ok(card.includes("GF.WWF.mdDone('T-reg')"), 'Mark done is still there');
+  GF.state.tasks = [baseTask(GF, { id: 'T-x', title: 'Odd step', status: 'todo', attrs: { step: 'javascript:alert(1)' } })];
+  const c2 = GF.views.myday().split('id="md-next"')[1].split('md-strip')[0];
+  assert.equal(c2.includes('data-step'), false, 'only the known steps route');
+  h.close();
+});

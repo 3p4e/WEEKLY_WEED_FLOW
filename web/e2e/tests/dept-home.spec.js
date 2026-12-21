@@ -27,7 +27,8 @@ test('operator lands on department home and creates a room-tagged task', async (
 
   await test.step('add modal carries the cultivation template fields', async () => {
     await page.locator('#newtask-btn').click();   // header button (the dept-home head has its own)
-    await expect(page.locator('#add-dept-fields .af-field')).toHaveCount(3); // room / strain / plant_count
+    await expect(page.locator('#add-dept-fields .af-field:not(#attr-step-wrap)')).toHaveCount(3); // room / strain / plant_count
+    await expect(page.locator('#add-dept-fields #attr-step-wrap')).toHaveCount(1);   // "Finished in" (attributes.step), every department
     await page.locator('#add-title').fill(taskTitle);
     await page.locator('#attr-f-room').fill('GR-2');
     await page.locator('#attr-f-strain').fill('Kalorist');

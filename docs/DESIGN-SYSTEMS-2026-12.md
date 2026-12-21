@@ -266,3 +266,158 @@ Seed, through the real API:
 - **Destruction:** two waste manifests, one sealed with two lines and a draft.
 
 All four screens render correctly with data in all three systems. One bug turned up: in Mass Weed the selected tab (for example "Inbox (4)") was dark text on a dark ground, because the Mass Weed tab rule hid the selected colour. Fixed.
+
+### Review and fixes 2026-12-20
+
+A full review of the three systems in a real browser (six themes, three accents, five screens, phone width, keyboard focus, text contrast, reduced motion) found these problems. All are fixed.
+
+**Serious**
+- **Greenhouse main buttons were unreadable.** They took the page's body text colour, not the text-on-action colour: 2.5:1 on light, 1.4:1 on dark. The unit test had checked the colour pair on paper, not the drawn button. Fixed, and the lighter gradient stop and the hover fill were adjusted so white text keeps at least 4.5:1 at both.
+- **Mass Weed showed no keyboard focus ring.** The cut corners (`clip-path` and a mask) clip an outside outline. The ring is now drawn inside the shape in two tones, so it reads on any fill.
+- **The search box showed no focus in any system.** Each system now draws its own focus on `.search:focus-within`.
+- **Two background animations broke the rule "transform and opacity only".** Mass Weed's star field moved a background position and repainted constantly. Greenhouse's bubbles morphed their shape under a blur. The star field is now one tiled layer moved with a transform, and pointer parallax uses the separate `translate` property. The bubbles move with a transform only.
+
+**Smaller**
+- **Fixed colours outside the palettes.** Plant-phase colours (Cultivation, Facility), priority tags, avatar initials and empty-state text had fixed neon values. Phase colours follow the system (`GF.PHASE_PALETTES`, ≥4.5:1). Priority tags use each system's tested soft/foreground pairs. Avatar initials pick white or near-black by contrast. Empty-state text uses the readable grey.
+- **Phone top bar.** It needed about 350px of sideways scrolling. Today, Language, Assistant, Module, Look and Settings now sit behind one "more" button (`#hdr-more`), and the bar fits at 390px in all six themes.
+- **Mass Weed light.** The inactive language toggle is now readable.
+
+**New regression tests** (`web/e2e/tests/design-systems.spec.js`), which measure what is drawn:
+- main-button text contrast on all 18 theme and accent combinations, including hover;
+- keyboard focus on buttons (including the filled ones) and the search box in every system;
+- the phone top bar fits and the "more" menu opens the look picker;
+- with reduced motion on, nothing moves.
+
+Unit tests were added for the phase palettes and the avatar text colour. Counts: 840 frontend tests, 25 browser tests.
+
+**Not changed (a design decision):** the three systems still share one page layout. They differ in colour, type, shape, part design and motion. The options and who decides are in the review reply of 2026-12-20.
+
+## Page layouts (2026-12-20)
+
+The owner approved all three layouts from the proposal ("build all three, start with Greenhouse").
+**The look brings its layout:** whoever picks a system gets its arrangement, with no separate setting.
+`web/gf/layouts.js` sets `<html data-layout>` and builds three small pieces of shell. `web/gf/anatomy.css`
+("PAGE LAYOUTS") decides where, and whether, each piece shows.
+
+| System | `data-layout` | Desk | Tablet / phone |
+|---|---|---|---|
+| Greenhouse | `floor` | The five places as big pills under the header (out of the side menu). Home opens with **Do this next**: the most urgent open task of today and a big Mark done button. | A bottom tab bar under 1100px: icons with labels, at least 56px tall. |
+| Mass Weed | `bridge` | At 1200px and up, the side menu becomes a 72px icon rail (the label shows on hover or focus). A **live strip** on the right shows tasks past their date, due today, sign-offs waiting, blocked, inbox and the week report. Home has today on the left and the week on the right. | The live strip becomes a row of chips under the header, plus a bottom bar of the five places. |
+| Almanac | `page` | A **dateline** above every screen (day · week · module), and on Home a 300px margin holding the week. | Under 760px, the five places become a text footer line, like a book's running foot. |
+
+- **The pieces are copied, not re-made:**
+  - `#gf-places` copies the rail's own items, so icons, labels, badges and role gating stay one source.
+  - `#gf-tele` reads `/me/week` (already loaded for Home) and the inbox count. It makes no request of its own.
+- **Home markup** (`myday-view.js`):
+  - The page is wrapped in `.md-grid`, and the week tiles and panel in `.md-margin`.
+  - `.md-margin` is `display: contents` unless a layout places it, so it changes nothing elsewhere.
+  - The `#md-next` card renders in every system but shows only in `floor`.
+- **A fixed bar never covers content:** `.main` gets `padding-bottom: var(--gp-bottom)`, and the demo banner moves above the bar.
+- **Tests:**
+  - e2e `design-systems.spec.js`, "each system brings its own page layout": 6 themes × 1360/900/390px. It checks:
+    - the layout id;
+    - no page overflow;
+    - five places, the current one marked, each at least 44px tall;
+    - the fixed bar does not cover the workspace;
+    - the dateline and the live strip show only in their own systems;
+    - a tap on a place navigates.
+  - Unit `myday-view.test.js` covers the card.
+
+### Checked against the plan, and walked as a user (2026-12-20)
+
+**Built as planned:**
+- Greenhouse: the bottom tab bar, the desktop pills and Do this next.
+- Mass Weed: the icon rail, the live strip, and the phone chips plus bar.
+- Almanac: the dateline, the Home margin, the phone footer line, and (added in this review) the table of contents with dotted leaders.
+
+**Fixed after walking the app:**
+- Greenhouse tablet (1025–1100px): it showed the side menu **and** the bottom bar. The menu is now a drawer under 1100px.
+- Mass Weed rail:
+  - It never narrowed, because the density setting writes `--sidebar-w` inline. The rail now sets its own width (72px).
+  - The active item's "›" pushed its icon off.
+  - Labels were clipped by the scrolling rail. They now show in a fixed `#gf-railtip`.
+- QC Register's icon `list` never existed in `GF.ICONS`, so it drew an empty icon in every system.
+- The side menu could not be reached with the keyboard (its items are `<div>`s). `layouts.js` now gives each item `tabindex`, `role="link"` and a name, and Enter or Space opens it.
+- Long Macedonian labels ("Потпишување") were cut off in the bottom bars. They now wrap to two lines.
+- Greenhouse under 1100px: buttons, chips, tabs and fields in the workspace are at least 44px tall.
+
+**Built after the review (owner: "build the four missing items"):**
+- **Mass Weed Home** gains a **Registers** panel and a **Floor** panel:
+  - Registers shows this week's rows and the report state, from `/me/week`.
+  - Floor shows plants, active rooms and plants in flower, from the facility totals the Floor screen uses.
+  - The Floor panel loads once, and only in this layout, for a role that can open the Floor module.
+- **Greenhouse: the week as a vine of leaves.** A stem runs through the day strip. Each day is a leaf, alternating up and down, and today is the filled green leaf. The motion is a hover lift, and it is off under reduced motion.
+- **Greenhouse: a "More" tab** on touch screens (under 1100px). It opens the side-menu drawer with the module's own areas, and the separate ☰ menu button is gone there. `aria-expanded` follows the drawer.
+- **Almanac dateline** names the person's department (`GF.myDeptId()`), in English or Macedonian. It falls back to the module when the person has none.
+- The layout e2e test now also covers the "More" tab.
+
+**Not checked:** real tablets, gloves, screen readers.
+
+### Critical review and the P0/P1 fixes (2026-12-20)
+
+The owner asked for a ruthless review, then: "fix the P0 and P1 items then proceed with next steps".
+
+**Decisions changed**
+- **Layout is no longer decided by the look alone.** `GF.resolveLayout()` reads a per-device preference: `localStorage gf_layout`, or `?layout=` in the address for kiosks. It is chosen under Look → Layout. The options:
+
+  | Option | What it does |
+  |---|---|
+  | `auto` (default) | A touch screen up to 1100px wide gets **floor**; otherwise the look's own layout. |
+  | `look` | Always the look's own layout. |
+  | `floor` / `bridge` / `page` | Pinned on this device, e.g. a shared grow-room tablet. |
+
+  `GF.state.layout` carries the result. Views read that, not a DOM attribute.
+- **"Do this next" ranking:**
+  - It leads with my tasks past their date, from any week, oldest first, then today's by priority.
+  - **Mark done has an Undo**: an 8-second toast that puts the previous status back through the same audited status path.
+  - Honest limit: there is no task field saying "needs a register entry" or "needs a signature", so the card cannot yet send the person to that step instead of completing the task.
+- **The Mass Weed rail is no longer icon-only.** Its icons repeat (`shield` ×4, `flask` ×3, `leaf` ×3), so it is now 96px wide with a short label under every icon and a rule between groups.
+- **The 44px rule** now covers only buttons, chips and tabs, never anything inside a table. The registers are tables, so their rows keep their height. A touch design for register entry (a bottom sheet per row) is still to do.
+
+**Bugs fixed**
+- **Mass Weed 1025–1199px:** it showed the side menu and the bottom bar together. The menu is a drawer there.
+- **Switching layouts while on Home** did not redraw Home's layout-specific panels. `layouts.js` now re-renders when the layout changes.
+
+**Clean-up**
+- **Layout rules moved** from `anatomy.css` to a new `gf/layouts.css`. `anatomy.css` draws the parts of each look; `layouts.css` arranges the page.
+- **A tiny event bus**, `GF.on` / `GF.emit` in `core.js`. `setTheme` emits `theme`, and `layouts.js` listens instead of watching `<html>` with a MutationObserver. The roughly 50 `GF.render.all` wrappers stay for now; new shell code should use the bus.
+- **`mass-weed.css`: 210 dead rule blocks pruned** (1,653 → 845 lines). They required the retired `mass-weed` / `mass-weed-light` ids, which `GF.healTheme` always turns into `massweed-*`.
+  - The file is **not** entirely dead. The `--mw-*` token bridge (`:root:not([data-theme^="mass-weed"])`) and the `.mw-*` component atoms are used by 18 views.
+  - Four unit tests that checked the dead blocks were removed, with a note where each was.
+
+**Tests**
+- New `web/e2e/tests/layout-journeys.spec.js`, per layout on its own device:
+  - Sign-off is one step from Home.
+  - An **axe audit** (`@axe-core/playwright` 4.11.0, WCAG 2 A/AA) of the layout's own parts finds no serious or critical issue.
+  - On floor: the late task leads, and Mark done then Undo returns it.
+  - On bridge: the rail is a keyboard path.
+- `design-systems.spec.js` no longer uses fixed sleeps. `settle()` waits for two frames and every finite animation instead. It also covers the Mass Weed tablet menu and the labelled rail.
+
+### Next steps built (2026-12-21)
+
+Owner: "Proceed with whats next".
+
+**"Do this next" opens the screen a task is finished on**
+- The task form has a new **"Finished in"** choice in every department: Just mark done, Registers, Sign-off or Weekly report.
+- It is stored as `attributes.step`. The existing task API accepts and validates `attributes`, so there is **no backend or database change**.
+- When the leading task has a step, the card's main button opens that screen, and Mark done becomes the second button. Only those three steps route.
+
+**The Undo of Mark done, two fixes found by the new journey test**
+- **It expired behind a dialog.** Completing a task opens the outcome-note dialog a moment later, and the 8-second Undo used to run out behind it. The countdown now pauses while any dialog is open, and the toast stays hidden until the dialog closes.
+- **The toast area blocked taps on dialogs.** The `#toasts` stack sits above dialogs (z-index 700), and its empty area covered the outcome dialog's Skip and Save on a phone. Now only a toast itself takes taps (`pointer-events`), never the stack around it. This applied to every toast in the app.
+
+**Registers on a touch screen**
+- In the floor layout under 1100px, every row, table or free-text, has an **Edit** button. It opens the row in a **bottom sheet**: one field per line, labels above, inputs at least 48px tall, 16px text (so phones don't zoom in).
+- A new row opens straight in the sheet.
+- The sheet renders the same cells and saves through the same `regSaveCell` as the table. That includes system rows' read-only fields and the automatic risk level, so nothing about what is stored changes.
+- A locked week has no editor.
+
+**Tests**
+- Unit: the sheet's fields, labels and save path; routing for `step` (unknown values do not route).
+- e2e (`layout-journeys.spec.js`):
+  - A late task with `step: registers` leads the card and opens the registers.
+  - Mark done, then Skip the outcome note, then Undo restores the status.
+  - On a phone, a register row is edited in the sheet and the value is saved.
+- `dept-home.spec.js` now counts the department's own fields apart from "Finished in".
+
+**Still open:** moving the ~50 `GF.render.all` wrappers onto `GF.on` / `GF.emit`; sessions with real floor and QC users.

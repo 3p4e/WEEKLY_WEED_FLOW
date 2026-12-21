@@ -388,8 +388,9 @@ jobs:
           python3 - <<'PY' >> "$GITHUB_ENV"
           import pathlib, re, sys
 
-          REV  = re.compile(r'^revision(?:\s*:[^=]*)?=\s*["\']([^"\']+)["\']', re.M)
-          DOWN = re.compile(r'^down_revision(?:\s*:[^=]*)?=\s*(?:["\']([^"\']+)["\']|None)', re.M)
+          # `\s*=`: allow a space before the equals sign (migrations 0073-0077 are written untyped)
+          REV  = re.compile(r'^revision(?:\s*:[^=]*)?\s*=\s*["\']([^"\']+)["\']', re.M)
+          DOWN = re.compile(r'^down_revision(?:\s*:[^=]*)?\s*=\s*(?:["\']([^"\']+)["\']|None)', re.M)
 
           for chain in ("users", "tasks"):
               d = pathlib.Path("backend") / f"alembic_{chain}" / "versions"

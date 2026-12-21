@@ -1,6 +1,48 @@
-# Session handoff — where things stand (2026-12-19 23:40 UTC)
+# Session handoff — where things stand (2026-12-21 11:30 UTC)
 
 **Read this section first.** The sections below it are older handoffs, kept because production still runs what they describe. Read `CLAUDE.md` first (access rules, deploy procedure, helpers). Anything here that disagrees with the live system loses: check GitHub and the host before acting on it.
+
+## 2026-12-20 — page layouts for the three systems (on PR #62)
+
+- The owner approved all three layouts ("build all three, start with Greenhouse").
+- They are built on the same branch as the review fixes, so **PR #62 now carries both**.
+- Details: `docs/DESIGN-SYSTEMS-2026-12.md`, "Page layouts".
+  - **Greenhouse:** pills, a bottom tab bar under 1100px, and "Do this next" on Home.
+  - **Mass Weed:** an icon rail and a live strip from 1200px; chips and a bottom bar below that.
+  - **Almanac:** a dateline, a margin on Home, and a footer line on phones.
+- New file: `web/gf/layouts.js`. Service-worker shell is now `wwf-shell-v3.152.0`.
+- Checks run locally: frontend unit tests pass; full e2e 26 passed, 2 skipped.
+- **A review against the plan, walking the app as a user, fixed six problems.** The list is in the design doc, "Checked against the plan".
+- **The four plan items that were missing are now built.** These are the Mass Weed registers and floor panels, the Greenhouse leaf vine and "More" tab, and the department in the Almanac dateline. Everything in the proposal is now built.
+- **Critical review and its P0/P1 fixes are done** (design doc, "Critical review and the P0/P1 fixes"):
+  - The layout is now a per-device choice: Automatic, Follow the look, or Floor / Bridge / Page, from Look → Layout or `?layout=`.
+  - "Do this next" puts late tasks first and has an Undo.
+  - The Mass Weed rail is labelled.
+  - The Mass Weed tablet no longer shows two menus.
+  - The 44px rule no longer touches tables.
+  - `layouts.css` is split out of `anatomy.css`.
+  - `GF.on` / `GF.emit` event bus added.
+  - 210 dead blocks pruned from `mass-weed.css`; computed styles of 12,858 elements matched before and after.
+  - New journey and axe e2e tests; no fixed sleeps in the design-systems spec.
+- **Still open:**
+  - A touch design for register entry.
+  - "Do this next" routing to the register or sign-off step (needs a task field the backend does not have).
+  - Moving the ~50 `GF.render.all` wrappers onto the bus.
+  - Sessions with real floor and QC users.
+- **2026-12-21, next steps built:**
+  - "Finished in" (`attributes.step`) lets "Do this next" open the registers, sign-off or report.
+  - The Undo now survives the outcome dialog.
+  - The toast stack no longer blocks taps on dialogs.
+  - Register rows are edited in a bottom sheet on touch screens.
+  - Details: design doc, "Next steps built".
+- PR #62 is **not merged**. Merge only on the owner's ask.
+
+## 2026-12-21 — production restored (owner's request)
+
+- **Production is running again** at https://wwf.srv1231216.hstgr.cloud, built from **58dc365** (PR #62's head, not merged).
+- It runs on the 2026-11-02 data, and both migration chains were brought to head. The full record is in `docs/DEPLOY-2026-12-21-restore.md`.
+- **The "Production is NOT deployed" line in the 2026-12-19 section below is out of date.**
+- `backup-offsite` was left stopped on purpose. The host disk is 91 % full.
 
 ## 2026-12-19 (night) — PR #60 merged to `main`
 
@@ -11,7 +53,7 @@
 - **When production comes back, deploy backend and frontend together.** Read the running tags off the host; do not trust the docs for them. The deploy includes:
   - tasks migration **0079** (`register_rows.system_source`, for the linked register sections);
   - the `/me` prefix in `web/nginx.conf`, so the frontend image must be rebuilt with the backend;
-  - service-worker shell `wwf-shell-v3.136.6`.
+  - service-worker shell `wwf-shell-v3.138.0`.
 
   DocEngine is unchanged by PR #60.
 - The backend suite was not run locally in full this session. It passed in CI on `17f867a`.
@@ -54,6 +96,18 @@
 - Start the e2e backend and nginx (see `CLAUDE.md`).
 - Log in as any role and set `gf_theme` to `almanac`, `massweed-dark` or `greenhouse`.
 - `GF.DEMO.enter()` loads a fully seeded demo org. The demo throttles repeated starts per address; restarting the backend clears it.
+
+**Review and fixes, 2026-12-20** (details in `docs/DESIGN-SYSTEMS-2026-12.md`)
+- A full review of the three systems found and fixed:
+  - Greenhouse main-button text contrast;
+  - the missing keyboard focus ring in Mass Weed;
+  - the search box showing no focus;
+  - two repaint-heavy background animations;
+  - fixed neon colours (phases, priority tags, avatars);
+  - an oversized phone top bar.
+- `web/e2e/tests/design-systems.spec.js` now measures the drawn result: contrast, focus, phone bar, reduced motion.
+- Service-worker shell is now `wwf-shell-v3.138.0`.
+- **Open design decision:** the three systems share one page layout. See the design doc.
 
 **Still open (owner's call)**
 - Restore production and deploy (see above).

@@ -263,8 +263,10 @@ jobs:
           python3 - <<'PY'
           import json, os, pathlib, re, sys
 
-          REV = re.compile(r'^revision(?:\s*:[^=]*)?=\s*["\']([^"\']+)["\']', re.M)
-          DOWN = re.compile(r'^down_revision(?:\s*:[^=]*)?=\s*(?:["\']([^"\']+)["\']|None)', re.M)
+          # `\s*=`: allow a space before the equals sign. Migrations 0073-0077 are written untyped
+          # (`revision = "0073"`); only the typed form (`revision: str = "0072"`) used to parse.
+          REV = re.compile(r'^revision(?:\s*:[^=]*)?\s*=\s*["\']([^"\']+)["\']', re.M)
+          DOWN = re.compile(r'^down_revision(?:\s*:[^=]*)?\s*=\s*(?:["\']([^"\']+)["\']|None)', re.M)
 
 
           def chains_under(root, label):

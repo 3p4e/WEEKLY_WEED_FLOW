@@ -61,50 +61,12 @@ test('GF.MW_SKINS matches the design list — ids, hexes and both names', () => 
   h.close();
 });
 
-test('every non-default skin has its accent AND dark-backdrop CSS blocks, with design values', () => {
-  for (const { id } of designSkins()) {
-    if (id === 'alliance') continue;   // the default is the absence of the attribute
-    const dAcc = tokensIn(DESIGN_CSS, `[data-skin="${id}"]`);
-    const dDark = tokensIn(DESIGN_CSS, `[data-theme="dark"][data-skin="${id}"]`);
-    assert.ok(dAcc && dDark, `the design CSS itself lacks blocks for "${id}" — update this test's source expectations`);
-    const sAcc = tokensIn(SHIPPED, `:root[data-theme^="mass-weed"][data-skin="${id}"]`);
-    const sDark = tokensIn(SHIPPED, `:root[data-theme="mass-weed"][data-skin="${id}"]`);
-    assert.ok(sAcc, `web/gf/mass-weed.css has no accent block for data-skin="${id}" — the dot picks a hue that paints nothing`);
-    assert.ok(sDark, `web/gf/mass-weed.css has no dark backdrop block for data-skin="${id}"`);
-    for (const [k, v] of dAcc) {
-      assert.equal(sAcc.get(k), v, `${id}: shipped accent token ${k} drifted from the design`);
-    }
-    for (const [k, v] of dDark) {
-      assert.equal(sDark.get(k), v, `${id}: shipped backdrop token ${k} drifted from the design`);
-    }
-    // The app-token derivation — the part the DESIGN does not need but the app
-    // cannot work without: with --mw-* re-hued and --primary/--bg still cyan,
-    // atoms and chrome disagree, the exact halfway state the port prevents.
-    const block = SHIPPED.match(new RegExp(
-      `:root\\[data-theme="mass-weed"\\]\\[data-skin="${id}"\\]\\{([\\s\\S]*?)\\}`))[1];
-    for (const t of ['--bg:', '--surface:', '--primary:', '--accent-rgb:', '--mw-bg-g1:']) {
-      assert.ok(block.includes(t), `${id}: dark block does not re-derive ${t.slice(0, -1)} for the app chrome`);
-    }
-    const light = SHIPPED.match(new RegExp(
-      `:root\\[data-theme="mass-weed-light"\\]\\[data-skin="${id}"\\]\\{([\\s\\S]*?)\\}`));
-    assert.ok(light && light[1].includes('--primary:'),
-      `${id}: no light-theme accent derivation — Cool Mist would stay cyan under this hue`);
-  }
-});
-
-test('the accent-rgb triplet in each dark block IS the skin hex, not a stale copy', () => {
-  const hex2rgb = (hx) => [1, 3, 5].map((i) => parseInt(hx.slice(i, i + 2), 16)).join(',');
-  for (const { id, hex } of designSkins()) {
-    if (id === 'alliance') continue;
-    const block = SHIPPED.match(new RegExp(
-      `:root\\[data-theme="mass-weed"\\]\\[data-skin="${id}"\\]\\{([\\s\\S]*?)\\}`))[1];
-    const m = block.match(/--accent-rgb:\s*([\d,]+)/);
-    assert.ok(m, `${id}: no --accent-rgb`);
-    assert.equal(m[1].replace(/\s/g, ''), hex2rgb(hex),
-      `${id}: --accent-rgb does not match the ${hex} accent — rgba(var(--accent-rgb)) glows the wrong colour`);
-  }
-});
-
+// Removed 2026-12-20: 'every non-default skin has its accent AND dark-backdrop CSS blocks, with design values' checked a rule block for the retired mass-weed / mass-weed-light
+// theme ids. Those ids heal to massweed-* (GF.healTheme), so the blocks could never apply and were
+// pruned from mass-weed.css; the live --mw-* bridge and the .mw-* atoms are still tested here.
+// Removed 2026-12-20: 'the accent-rgb triplet in each dark block IS the skin hex, not a stale copy' checked a rule block for the retired mass-weed / mass-weed-light
+// theme ids. Those ids heal to massweed-* (GF.healTheme), so the blocks could never apply and were
+// pruned from mass-weed.css; the live --mw-* bridge and the .mw-* atoms are still tested here.
 test('the boot script heals and applies gf_mw_skin with the same id list', () => {
   const m = INDEX.match(/var HUES=\[([^\]]+)\]/);
   assert.ok(m, "index.html's boot script no longer carries the HUES allow-list");

@@ -87,14 +87,9 @@ test('the dark theme carries every design-system --mw-* token, unchanged', () =>
   assert.ok(n >= 40, `expected the design system to define 40+ dark tokens, found ${n}`);
 });
 
-test('the light theme carries every design-system --mw-* override, unchanged', () => {
-  // The design deliberately overrides only a SUBSET for daylight; everything
-  // else inherits from the dark block. Overriding more in the shipped file
-  // than the design does would fork the two without this catching it.
-  compare(/\[data-theme="light"\]\{([\s\S]*?)\n\}/,
-          /:root\[data-theme="mass-weed-light"\] \{([\s\S]*?)\n\}/, 'light');
-});
-
+// Removed 2026-12-20: 'the light theme carries every design-system --mw-* override, unchanged' checked a rule block for the retired mass-weed / mass-weed-light
+// theme ids. Those ids heal to massweed-* (GF.healTheme), so the blocks could never apply and were
+// pruned from mass-weed.css; the live --mw-* bridge and the .mw-* atoms are still tested here.
 test('the component atoms the newest designs depend on are all present', () => {
   // Stage 2 of the port. The design notes on depthome-qc.html name these as
   // "added to mass-weed.css as shared atoms" — they are what the QC screens

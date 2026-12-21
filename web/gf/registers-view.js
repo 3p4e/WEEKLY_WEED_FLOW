@@ -213,6 +213,7 @@ function sectionHtml(sec, ro) {
     const items = sec.rows.map(r => `<div style="display:flex;gap:6px;margin:3px 0">
         ${ro ? `<div style="font-size:12.5px;white-space:pre-wrap">• ${GF.esc(r.data.text || '')}</div>`
              : `<textarea data-reg-row="${r.id}" data-reg-sec="${sec.id}" data-reg-k="text" onchange="GF.WWF.regSaveCell(this)" rows="1" style="${inSt}">${GF.esc(r.data.text || '')}</textarea>
+                <button type="button" class="btn btn-sm reg-edit reg-edit-inline" onclick="GF.WWF.regSheet('${sec.id}','${r.id}')">${AL('Edit', 'Уреди')}</button>
                 <button class="btn btn-sm" title="${AL('Delete', 'Избриши')}" onclick="GF.WWF.regDelete('${r.id}')">✕</button>`}
       </div>`).join('');
     return `<div class="reg-sec"${anchor} style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface)">${title}${help}${items || `<div style="font-size:12px;color:var(--ink-3)">—</div>`}</div>`;
@@ -226,12 +227,14 @@ function sectionHtml(sec, ro) {
   // On a row that mirrors a system record (source 'system') the record's fields are read here and
   // corrected where the record lives; the fields the module does not hold stay the department's.
   const own = ((((st.data || {}).links || {})[sec.key]) || {}).fields || [];
-  const trs = sec.rows.map(r => `<tr${r.source === 'system' ? ' data-reg-system="1"' : ''}>${fields.map(f => cell(sec, r, f, ro || (r.source === 'system' && own.includes(f.k)))).join('')}
+  // touch (floor layout): an Edit button opens the row in a bottom sheet with full-size fields (regSheet)
+  const editTd = (r) => ro ? '' : `<td class="reg-edit-td"><button type="button" class="btn btn-sm reg-edit" onclick="GF.WWF.regSheet('${sec.id}','${r.id}')">${AL('Edit', 'Уреди')}</button></td>`;
+  const trs = sec.rows.map(r => `<tr${r.source === 'system' ? ' data-reg-system="1"' : ''}>${fields.map(f => cell(sec, r, f, ro || (r.source === 'system' && own.includes(f.k)))).join('')}${editTd(r)}
       ${ro ? '' : r.source === 'system' ? `<td style="vertical-align:top;font-size:11px;color:var(--ink-3);white-space:nowrap" title="${AL('From the system record — correct it there', 'Од записот во системот — исправете го таму')}">⛓</td>` : `<td style="vertical-align:top"><button class="btn btn-sm" title="${AL('Delete row', 'Избриши ред')}" onclick="GF.WWF.regDelete('${r.id}')">✕</button></td>`}</tr>`).join('');
   return `<div class="reg-sec"${anchor} style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface)">
     ${title}${help}${lists}
-    <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><thead><tr>${ths}${ro ? '' : '<th></th>'}</tr></thead>
-    <tbody>${trs || `<tr><td colspan="${fields.length + 1}" style="font-size:12px;color:var(--ink-3);padding:6px">${st.mode === 'weekly' ? AL('No entries this week', 'Нема внесови оваа недела') : AL('No entries yet', 'Сè уште нема внесови')}</td></tr>`}</tbody></table></div>
+    <div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><thead><tr>${ths}${ro ? '' : '<th class="reg-edit-td"></th><th></th>'}</tr></thead>
+    <tbody>${trs || `<tr><td colspan="${fields.length + 2}" style="font-size:12px;color:var(--ink-3);padding:6px">${st.mode === 'weekly' ? AL('No entries this week', 'Нема внесови оваа недела') : AL('No entries yet', 'Сè уште нема внесови')}</td></tr>`}</tbody></table></div>
   </div>`;
 }
 
@@ -333,6 +336,42 @@ GF.views.registers = function () {
   </div>`;
 };
 
+// The row editor for touch screens (review 2026-12-20): a table of small inputs is hard to fill with a
+// glove, so on the floor layout each row opens in a bottom sheet — one field per line, full width,
+// labels above. It renders the same cells (same rules for system rows and the auto risk level) and
+// saves through the same regSaveCell, so nothing about what is stored changes.
+GF.WWF.regSheet = (secId, rowId) => {
+  const sec = ((st.data || {}).sections || []).find(x => x.id === secId);
+  const row = sec && sec.rows.find(r => r.id === rowId); if (!row) return;
+  const def = sec.definition || {};
+  let fields = (def.fields || []).filter(f => f && f.k);
+  if (def.num && !fields.some(f => f.k === 'no')) fields = [{ k: 'no', t: 'Бр. | No.', type: 'text' }].concat(fields);
+  if (sec.kind === 'text') fields = [{ k: 'text', t: 'Текст | Text', type: 'textarea' }];   // a free-text section: one note per row
+  const own = ((((st.data || {}).links || {})[sec.key]) || {}).fields || [];
+  const body = fields.map(f => {
+    const td = cell(sec, row, f, row.source === 'system' && own.includes(f.k));
+    const inner = td.replace(/^<td[^>]*>/, '').replace(/<\/td>$/, '');
+    return `<label class="reg-sheet__f"><span>${GF.esc(bi(f.t))}</span>${inner}</label>`;
+  }).join('');
+  let el = document.getElementById('reg-sheet');
+  if (!el) { el = document.createElement('div'); el.id = 'reg-sheet'; el.className = 'reg-sheet'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="reg-sheet__back" onclick="GF.WWF.regSheetClose()"></div>
+    <div class="reg-sheet__panel" role="dialog" aria-modal="true" aria-label="${GF.esc(AL(sec.title, sec.title_mk || sec.title))}">
+      <div class="reg-sheet__head"><b>${GF.esc(AL(sec.title, sec.title_mk || sec.title))}</b>
+        <button type="button" class="btn btn-primary" onclick="GF.WWF.regSheetClose()">${AL('Done', 'Готово')}</button></div>
+      <div class="reg-sheet__body">${body}</div>
+      <div class="reg-sheet__note">${AL('Each field saves when you leave it.', 'Секое поле се зачувува кога ќе го напуштите.')}</div>
+    </div>`;
+  el.hidden = false;
+  const first = el.querySelector('.reg-sheet__body :is(input,select,textarea):not([disabled])'); if (first) first.focus();
+};
+GF.WWF.regSheetClose = () => {
+  const el = document.getElementById('reg-sheet'); if (!el || el.hidden) return;
+  const a = document.activeElement; if (a && el.contains(a) && a.blur) a.blur();   // a pending change saves first
+  el.hidden = true; GF.render.all();
+};
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') GF.WWF.regSheetClose(); });
+
 GF.WWF.regSaveCell = async (el) => {
   const rowId = el.getAttribute('data-reg-row'), secId = el.getAttribute('data-reg-sec'), k = el.getAttribute('data-reg-k');
   const sec = st.data.sections.find(s => s.id === secId);
@@ -373,8 +412,9 @@ GF.WWF.regCarry = async () => {
 
 GF.WWF.regAddRow = async (secId) => {
   try {
-    await GF.API._req('POST', '/registers/rows', { section_id: secId, period: GF.WWF._regPeriod(), data: {} });
-    GF.WWF.regLoad();
+    const made = await GF.API._req('POST', '/registers/rows', { section_id: secId, period: GF.WWF._regPeriod(), data: {} });
+    await GF.WWF.regLoad();
+    if (GF.state.layout === 'floor' && made && made.id && innerWidth <= 1100) GF.WWF.regSheet(secId, made.id);
   } catch (e) { GF.toast(e.message, 'error'); }
 };
 

@@ -189,9 +189,23 @@ GF.hasDeptHome = () => !!GF.myDeptId();
 // Rendered into #add-dept-fields; re-rendered whenever the dept select
 // changes. `current` (edit mode) prefills; unknown current keys are kept by
 // collectDeptAttrs so a template change never silently drops captured data.
+// Where a task is finished (review 2026-12-20): a task that is done by filling a register, signing
+// the week's report or writing the report carries attributes.step, and "Do this next" on Home opens
+// that screen instead of only offering Mark done. Shown for every department, template or not.
+GF.TASK_STEPS = ['registers', 'signoffs', 'report'];
+GF.stepField = (current) => {
+  const AL2 = (en, mk) => GF.state.lang === 'mk' ? mk : en;
+  const v = (current || {}).step || '';
+  if (!GF.chipField) return '';
+  return `<div class="field af-field" id="attr-step-wrap"><label>${AL2('Finished in', 'Се завршува во')}</label>${GF.chipField('attr-f-step', {
+    value: GF.TASK_STEPS.indexOf(v) >= 0 ? v : '', title: AL2('Finished in', 'Се завршува во'),
+    options: [{ v: '', label: AL2('Just mark done', 'Само означи') }, { v: 'registers', label: AL2('Registers', 'Регистри') },
+      { v: 'signoffs', label: AL2('Sign-off', 'Потпишување') }, { v: 'report', label: AL2('Weekly report', 'Неделен извештај') }],
+  })}</div>`;
+};
 GF.renderDeptFields = (deptId, current) => {
   const tpl = GF.deptTemplate(deptId);
-  if (!tpl || !tpl.fields.length) return '';
+  if (!tpl || !tpl.fields.length) { const sf = GF.stepField(current); return sf ? `<div class="af-block"><div class="dept-fields">${sf}</div></div>` : ''; }
   const cur = current || {};
   const input = (f) => {
     const v = cur[f.key] != null ? String(cur[f.key]) : '';
@@ -237,7 +251,7 @@ GF.renderDeptFields = (deptId, current) => {
   return `<div class="af-block">
     <div class="af-block-hd"><span class="dot"></span>${GF.esc(dn)} ${GF.state.lang === 'mk' ? 'полиња · опционални метаподатоци' : 'fields · optional metadata'}</div>
     <div class="dept-fields">${tpl.fields.map(f => `
-    <div class="field af-field"><label>${GF.esc(GF.tplLabel(f))}${f.unit ? ` <span class="lbl-hint">(${GF.esc(f.unit)})</span>` : ''}</label>${input(f)}</div>`).join('')}</div></div>`;
+    <div class="field af-field"><label>${GF.esc(GF.tplLabel(f))}${f.unit ? ` <span class="lbl-hint">(${GF.esc(f.unit)})</span>` : ''}</label>${input(f)}</div>`).join('')}${GF.stepField(cur)}</div></div>`;
 };
 
 // Tint the add modal with the chosen department's color (drives the af-block
@@ -315,6 +329,8 @@ GF.applyPreset = (i) => {
 // PATCH; a template field cleared to '' removes its key.
 GF.collectDeptAttrs = (deptId, base) => {
   const out = Object.assign({}, base || {});
+  const stepEl = GF.$('attr-f-step');
+  if (stepEl) { const sv = (stepEl.value || '').trim(); if (GF.TASK_STEPS.indexOf(sv) >= 0) out.step = sv; else delete out.step; }
   const tpl = GF.deptTemplate(deptId);
   if (tpl) {
     tpl.fields.forEach(f => {

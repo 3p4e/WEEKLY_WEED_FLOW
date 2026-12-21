@@ -32,6 +32,7 @@ GF.once = async (btnId, fn) => {
 
 // ── Icons (stroke paths, 20x20 viewBox) ──
 GF.ICONS = {
+  list:'M7 5.5h9M7 10h9M7 14.5h9M4 5.5h.01M4 10h.01M4 14.5h.01',   // QC Register's rail icon (it was missing: an empty icon)
   search:'M17 17l-3.2-3.2M15.5 9.5a6 6 0 11-12 0 6 6 0 0112 0z',
   bell:'M6 8a4 4 0 018 0c0 4 1.5 5 2 6H4c.5-1 2-2 2-6zM8.5 17a1.6 1.6 0 003 0',
   plus:'M10 4v12M4 10h12', mic:'M10 3a2.2 2.2 0 012.2 2.2v4.6a2.2 2.2 0 01-4.4 0V5.2A2.2 2.2 0 0110 3zM5 9.5a5 5 0 0010 0M10 14.5V17M7.5 17h5',
@@ -593,13 +594,33 @@ GF.DEPT_PALETTES = {
   'greenhouse':      ['#2E8B3A','#5A8E1F','#A86A00','#00796B','#1F6FB0','#7A4FD0','#C0501A','#0E7398','#B8336B','#5F6F5A','#7A6A4F'],
   'greenhouse-dark': ['#8EE08E','#C2EE98','#F2B95C','#6FE0CF','#8EC2FF','#C8A8FF','#FF9E6B','#7FD0F0','#FF8EB8','#B4C2AC','#D6C49A'],
 };
+// Plant-phase colours per system, used as TEXT and dots on that system's surface (each >= 4.5:1, tests/frontend/dept-palettes.test.js).
+GF.PHASE_KEYS = ['nursery', 'clone', 'veg', 'flower', 'mother', 'drying', 'harvested', 'destroyed'];
+GF.PHASE_PALETTES = {
+  'almanac':         ['#1F6F78', '#1B6B4A', '#4E7A2A', '#9A6A12', '#6B4FA8', '#4C5866', '#2D5F8A', '#A12D22'],
+  'almanac-dark':    ['#7CCFD6', '#7FD6A8', '#B5D98A', '#E6B167', '#C9B6F2', '#A9B4BF', '#93BCF2', '#F2917F'],
+  'massweed-dark':   ['#2FD9D9', '#4FE0A0', '#8BE36A', '#F2B33D', '#B79BFF', '#8FA8BE', '#6FA8DC', '#FF6B6F'],
+  'massweed-light':  ['#0A6F78', '#0F7A50', '#3F7A12', '#8A5600', '#5A3FB8', '#45607A', '#1F5FA8', '#B4232A'],
+  'greenhouse':      ['#00796B', '#1E7A34', '#4F7A12', '#9A6000', '#6B3FC0', '#5F6F5A', '#1A5F9C', '#B3261E'],
+  'greenhouse-dark': ['#6FE0CF', '#8EE08E', '#C2EE98', '#F2B95C', '#C8A8FF', '#B4C2AC', '#8EC2FF', '#FF8A80'],
+};
+GF.PHASE_COLORS = null;
+// A phase's colour on the active system, or `fallback` (the original fixed colour) on any other theme.
+GF.phaseColor = (key, fallback) => (GF.PHASE_COLORS && GF.PHASE_COLORS[key]) || fallback;
 GF.applyDeptPalette = (themeId) => {
+  const pp = GF.PHASE_PALETTES[themeId];
+  GF.PHASE_COLORS = pp ? Object.fromEntries(GF.PHASE_KEYS.map((k, i) => [k, pp[i]])) : null;
   const pal = GF.DEPT_PALETTES[themeId];
   (GF.DEPTS || []).forEach((d, i) => {
     if (!d.color0) d.color0 = d.color;
     d.color = pal ? pal[i % pal.length] : d.color0;
   });
 };
+// A tiny event bus (review 2026-12-20): new shell parts listen here instead of wrapping
+// GF.render.all again. GF.on('theme', fn) runs after a theme is applied.
+GF._bus = GF._bus || {};
+GF.on = (ev, fn) => { (GF._bus[ev] = GF._bus[ev] || []).push(fn); };
+GF.emit = (ev, arg) => { (GF._bus[ev] || []).slice().forEach(fn => { try { fn(arg); } catch (e) { console.error(e); } }); };
 GF.setTheme = (name, opts) => {
   name = GF.healTheme(name);   // exclusive Mass Weed: retired/unknown ids heal to the identity
   const root = document.documentElement;
@@ -617,6 +638,7 @@ GF.setTheme = (name, opts) => {
   GF.syncThemeBtn();
   // Re-tint the 3D leaf logos to the new skin's tokens, in place.
   if (GF.leafFX && GF.leafFX.retintAll) GF.leafFX.retintAll(name);
+  GF.emit('theme', name);
   if (!(opts && opts.silent) && GF.toast) {
     const t = GF.themeById(name);
     GF.toast((GF.state.lang === 'mk' ? 'Тема: ' : 'Theme: ') + (t ? t.name : name), 'info');
@@ -670,6 +692,11 @@ GF.openThemePicker = () => {
               style="${i === acc ? 'border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)' : ''}">
               <span style="width:12px;height:12px;border-radius:6px;background:${a.hex}"></span>${GF.esc(L(a.en, a.mk))}</button>`).join('')}
         </div>
+        ${GF.layoutChoices ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap" id="gf-layout-pick">
+          <span style="min-width:72px;font-size:13px;color:var(--ink-3)">${L('Layout', 'Распоред')}</span>
+          ${GF.layoutChoices().map(c => `<button class="btn btn-sm" data-layout-pick="${c.id}" aria-pressed="${c.on}" onclick="GF.pickLayout('${c.id}')"
+              title="${GF.esc(c.hint)}" style="${c.on ? 'border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)' : ''}">${GF.esc(c.label)}</button>`).join('')}
+        </div>` : ''}
       </div>
     </div>`;
   GF.openModal('gf-theme-modal');

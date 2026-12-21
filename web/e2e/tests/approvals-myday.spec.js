@@ -13,6 +13,9 @@ test.beforeAll(() => {
 });
 
 test('assignment flows through Approvals and My Day acknowledgment', async ({ page, browser }) => {
+  // Two sign-ins, and the second (an operator with one module) waits out the module picker's 10 s
+  // timeout in login(); on CI that alone pushed the flow past the default 30 s (2026-12-20).
+  test.setTimeout(60_000);
   const title = `Ack flow ${Date.now()}`;
 
   await test.step('admin creates + assigns a task, Approvals shows it under team', async () => {
