@@ -1,4 +1,4 @@
-# Session handoff — where things stand (2026-12-19 23:40 UTC)
+# Session handoff — where things stand (2026-12-21 11:30 UTC)
 
 **Read this section first.** The sections below it are older handoffs, kept because production still runs what they describe. Read `CLAUDE.md` first (access rules, deploy procedure, helpers). Anything here that disagrees with the live system loses: check GitHub and the host before acting on it.
 
@@ -36,6 +36,13 @@
   - Register rows are edited in a bottom sheet on touch screens.
   - Details: design doc, "Next steps built".
 - PR #62 is **not merged**. Merge only on the owner's ask.
+
+## 2026-12-21 — production restored (owner's request)
+
+- **Production is running again** at https://wwf.srv1231216.hstgr.cloud, built from **58dc365** (PR #62's head, not merged).
+- It runs on the 2026-11-02 data, and both migration chains were brought to head. The full record is in `docs/DEPLOY-2026-12-21-restore.md`.
+- **The "Production is NOT deployed" line in the 2026-12-19 section below is out of date.**
+- `backup-offsite` was left stopped on purpose. The host disk is 91 % full.
 
 ## 2026-12-19 (night) — PR #60 merged to `main`
 
