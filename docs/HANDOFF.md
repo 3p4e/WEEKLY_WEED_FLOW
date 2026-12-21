@@ -37,6 +37,12 @@
   - Details: design doc, "Next steps built".
 - PR #62 is **not merged**. Merge only on the owner's ask.
 
+## 2026-12-21 — QC workbook imported into production
+
+- The QC department's complete workbook (73 weeks, annual 2026, operational 2026, plan 2027) was imported as the
+  QC manager `qcm_bn`: 627 tasks and 1,555 register rows, checked against the files. Record:
+  `docs/QC-WORKBOOK-IMPORT-2026-12-21.md`. The source workbook is dated 21.12 and has no week 51.
+
 ## 2026-12-21 — production restored (owner's request)
 
 - **Production is running again** at https://wwf.srv1231216.hstgr.cloud, built from **58dc365** (PR #62's head, not merged).
