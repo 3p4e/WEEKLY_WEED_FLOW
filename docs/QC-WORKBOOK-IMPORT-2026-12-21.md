@@ -37,6 +37,17 @@ already imports the workbook's own export formats.
 - **223 imported tasks are open and past their due dates** (179 from before October). The workbook itself
   lists them as open, so the QC manager's "past their date" count will be high until they are reviewed or closed.
 
+## Week 51 added the same day
+The reconciled workbook has no week 51, but the source branch gained `docs/qc/reports/weeks/data/2026-W51.py`
+(compiled 18.12). Week 51 was converted with the department's own scripts (`dump_weeks.py`, then
+`convert_weeks.js`), put into the reconciled workbook, and exported with the workbook's own `mgmtJSON()`.
+(The branch's `PP_QC_2026-W51_management.json` is an empty draft stub, so it was not used.)
+Imported as a draft week: **10 tasks** (9 completed, 1 in progress), 17 register rows. Totals are now:
+642 tasks in the database (637 from the workbook plus 5 that were already there), 1,572 register rows,
+75 imports archived.
+Still **not** in the data: the corrected deviation counts and the three occurrence memos of 21.12. The W51
+file still says 11 deviations (6 closed). They need a rebuilt workbook or an updated W51 file.
+
 ## Re-running
 Copy the exports into the backend container and run
 `python /tmp/import_workbook_as.py qcm_bn /tmp/dir 'week_*.json' 'annual_*.json'` from `/app` with `PYTHONPATH=/app`.
