@@ -28,6 +28,7 @@ test.beforeAll(async () => {
   const admin = seedOrg();
   const adminToken = (await api('POST', '/auth/login', { email: admin.username, password: admin.password })).json.access_token;
   await api('POST', '/workbook/departments/sync', null, adminToken);
+  await api('POST', '/registers/sections/sync', null, adminToken);
   const depts = {};
   for (const d of (await api('GET', '/workbook/departments', null, adminToken)).json) depts[d.code] = d.department_id;
   const u = await api('POST', '/auth/users', { username: `layout_qc_${Date.now() % 100000}`, full_name: 'Layout QC', role: 'QC_MGR', department_id: depts.qc }, adminToken);
@@ -36,6 +37,10 @@ test.beforeAll(async () => {
   const tok = (await api('POST', '/auth/login', { email: u.json.user.username, password: PW })).json.access_token;
   const late = await api('POST', '/tasks', { title: 'Layout journey late task', due_date: '2026-01-05', status: 'ongoing', department_id: depts.qc }, tok);
   expect(late.status).toBe(201);
+  // a task that is finished in the registers: "Do this next" should open them
+  const reg = await api('POST', '/tasks', { title: 'Layout journey register task', due_date: '2026-01-04', status: 'ongoing',
+    department_id: depts.qc, attributes: { step: 'registers' } }, tok);
+  expect(reg.status).toBe(201);
   user = { username: u.json.user.username };
 });
 
@@ -78,13 +83,25 @@ test('floor: the late task leads "Do this next"; Mark done, then Undo puts it ba
   await dismissModulePicker(page);
   await page.evaluate(() => { window['GF'].setTheme('greenhouse', { silent: true }); window['GF'].setView('myday'); });
   const card = page.locator('#md-next');
+  // the oldest late task is the one finished in the registers: its card opens them
+  await expect(card).toContainText('Layout journey register task');
+  await expect(card.locator('[data-step="registers"]')).toBeVisible();
+  await card.locator('[data-step="registers"]').click();
+  await expect.poll(() => page.evaluate(() => window['GF'].state.view)).toBe('registers');
+  await page.evaluate(() => window['GF'].setView('myday'));
+  // Mark done is still there; after it, the next late task leads
+  await card.locator('.md-next__alt').click();
+  // completing a task asks for an optional outcome note, as everywhere in the app: skip it
+  const skip = page.getByRole('button', { name: /^(Skip|Прескокни)$/ });
+  await skip.click();
   await expect(card).toContainText('Layout journey late task');
   await expect(card).toContainText('past its date');
   const status = () => page.evaluate(() => (window['GF'].state.tasks.find((t) => t.title === 'Layout journey late task') || {}).status);
   const before = await status();
   await card.locator('.md-next__go').click();
+  await skip.click();
   await expect.poll(status).toBe('done');
-  await page.locator('.md-undo button').click();
+  await page.locator('.md-undo', { hasText: 'Layout journey late task' }).locator('button').click();   // each completion has its own Undo
   await expect.poll(status).toBe(before);
   await expect(page.locator('#md-next')).toContainText('Layout journey late task');
 });
@@ -102,4 +119,26 @@ test('bridge: the rail is a keyboard path with a visible label on every item', a
   }
   await page.keyboard.press('Enter');
   await expect.poll(() => page.evaluate(() => window['GF'].state.view)).toBe('inbox');
+});
+
+test('floor: a register row is edited in the bottom sheet, and the value is saved', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => { try { localStorage.setItem('gf_layout', 'floor'); } catch (e) { /* private mode */ } });
+  await login(page, user.username, PW);
+  await dismissModulePicker(page);
+  await page.evaluate(() => { window['GF'].setTheme('greenhouse', { silent: true }); window['GF'].setView('registers'); });
+  const add = page.locator('#registers-view button[onclick*="regAddRow"]').first();
+  await expect(add).toBeVisible({ timeout: 15_000 });
+  await add.click();
+  const sheet = page.locator('#reg-sheet:not([hidden])');
+  await expect(sheet).toBeVisible();            // a new row opens straight in the sheet on a phone
+  const field = sheet.locator('.reg-sheet__body :is(input[type="text"], textarea):not([disabled])').first();
+  const h = await field.evaluate((e) => e.getBoundingClientRect().height);
+  expect(h).toBeGreaterThanOrEqual(44);          // a fingertip, not a table cell
+  const key = await field.getAttribute('data-reg-k');
+  const row = await field.getAttribute('data-reg-row');
+  await field.fill('SHEET-OK');
+  await sheet.locator('.reg-sheet__head .btn').click();   // Done: leaving the field saves it
+  await expect(page.locator('#reg-sheet')).toBeHidden();
+  await expect.poll(() => page.evaluate(([r, k]) => { const st = window['GF'].WWF._reg; for (const s of st.data.sections) for (const x of s.rows) if (x.id === r) return x.data[k]; return null; }, [row, key])).toBe('SHEET-OK');
 });

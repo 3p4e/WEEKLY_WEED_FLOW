@@ -219,3 +219,16 @@ test('"Do this next": a task past its date (any week) comes before today\'s task
   assert.ok(m[1].includes('2 more after this'), 'the queue counts the other late task and today\'s');
   h.close();
 });
+
+test('"Do this next" on a task finished elsewhere opens that screen first; Mark done stays as the second button', () => {
+  const h = loadMyday();
+  const { GF } = h;
+  GF.state.tasks = [baseTask(GF, { id: 'T-reg', title: 'Fill the drying log', status: 'todo', pr: 'high', attrs: { step: 'registers' } })];
+  const card = GF.views.myday().split('id="md-next"')[1].split('md-strip')[0];
+  assert.ok(card.includes(`data-step="registers"`) && card.includes("GF.setView('registers')"));
+  assert.ok(card.includes("GF.WWF.mdDone('T-reg')"), 'Mark done is still there');
+  GF.state.tasks = [baseTask(GF, { id: 'T-x', title: 'Odd step', status: 'todo', attrs: { step: 'javascript:alert(1)' } })];
+  const c2 = GF.views.myday().split('id="md-next"')[1].split('md-strip')[0];
+  assert.equal(c2.includes('data-step'), false, 'only the known steps route');
+  h.close();
+});

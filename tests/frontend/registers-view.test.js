@@ -200,3 +200,22 @@ test('opening a week refreshes its linked sections once, and reads again only wh
   await GF.WWF.regLoad();
   assert.deepEqual(calls, ['GET /registers/d1/2026-W51']);
 });
+
+test('touch row editor: every field of the row, labelled, wired to the same save, none when locked', () => {
+  const { GF, window } = load({ lang: 'en' });
+  withData(GF, false);
+  const html = GF.views.registers();
+  assert.ok(html.includes("GF.WWF.regSheet('s1','r1')"), 'each row has an Edit button for the sheet');
+  GF.render = { all() {} };
+  GF.WWF.regSheet('s1', 'r1');
+  const sheet = window.document.getElementById('reg-sheet');
+  assert.ok(sheet && !sheet.hidden);
+  const labels = [...sheet.querySelectorAll('.reg-sheet__f > span')].map(x => x.textContent);
+  assert.deepEqual(labels, ['Batch', 'Sampled', 'Verdict']);
+  assert.equal(sheet.querySelector('input[data-reg-k="batch"]').value, 'P160012');
+  assert.ok(sheet.querySelector('select[data-reg-k="verdict"]').getAttribute('onchange').includes('regSaveCell'), 'saves through the same path');
+  GF.WWF.regSheetClose();
+  assert.equal(sheet.hidden, true);
+  const ro = load({ lang: 'en' }); withData(ro.GF, true);
+  assert.equal(ro.GF.views.registers().includes('regSheet('), false, 'a locked week has no editor');
+});

@@ -256,12 +256,18 @@
       && (t.owner === meId() || (t.helpers || []).includes(meId()))).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
     const queue = late.concat(open.filter(t => late.indexOf(t) < 0));
     const nx = queue[0];
+    // a task finished on another screen (attributes.step, set in the task form) opens that screen first
+    const STEP_LBL = { registers: AL('Open the registers', 'Отвори ги регистрите'), signoffs: AL('Go to sign-off', 'Оди на потпишување'),
+      report: AL('Open the report', 'Отвори го извештајот') };
+    const nxStep = nx && nx.attrs && STEP_LBL[nx.attrs.step] ? nx.attrs.step : '';
     const next = nx ? `
       <div class="md-next" id="md-next">
         <div class="md-next__k">${AL('Do this next', 'Направи го ова следно')}${nx.due && nx.due < todayIso ? ` · <span class="md-next__late">${AL('past its date', 'поминат рок')}</span>` : ''}</div>
         <div class="md-next__t">${GF.esc(nx.title)}</div>
         <div class="md-next__m">${GF.esc(GF.depAbbr(nx.dept))}${nx.due ? ' · ' + AL('due', 'рок') + ' ' + GF.esc(nx.due) : ''}${queue.length > 1 ? ' · ' + (queue.length - 1) + ' ' + AL('more after this', 'уште потоа') : ''}</div>
-        <button type="button" class="btn btn-primary md-next__go" onclick="GF.WWF.mdDone('${nx.id}')">${GF.icon('check', 'icon', 'currentColor')}<span>${AL('Mark done', 'Означи завршено')}</span></button>
+        ${nxStep ? `<button type="button" class="btn btn-primary md-next__go" data-step="${nxStep}" onclick="GF.setView('${nxStep}')">${GF.esc(STEP_LBL[nxStep])} →</button>
+        <button type="button" class="btn btn-sm md-next__alt" onclick="GF.WWF.mdDone('${nx.id}')">${AL('Mark done', 'Означи завршено')}</button>`
+        : `<button type="button" class="btn btn-primary md-next__go" onclick="GF.WWF.mdDone('${nx.id}')">${GF.icon('check', 'icon', 'currentColor')}<span>${AL('Mark done', 'Означи завршено')}</span></button>`}
       </div>` : '';
     // Mass Weed ("the bridge") Home is a panel grid: besides today and the week, a registers panel
     // (from /me/week, already loaded) and the floor figures (the facility totals the Floor screen
@@ -323,10 +329,13 @@
     el.className = 'toast success md-undo'; el.setAttribute('role', 'status');
     el.innerHTML = `<span>${AL('Marked done', 'Означено завршено')}: ${GF.esc(t.title)}</span>
       <button type="button" class="btn btn-sm">${AL('Undo', 'Врати')}</button>`;
-    const gone = () => el.remove();
+    // 8 seconds of the person's attention: the countdown pauses while a dialog is open (completing a task
+    // opens the outcome note a moment later, and the Undo used to expire behind it).
+    let left = 8;
+    const tick = setInterval(() => { if (!document.querySelector('.overlay.open')) left -= 1; if (left <= 0) gone(); }, 1000);
+    const gone = () => { clearInterval(tick); el.remove(); };
     el.querySelector('button').onclick = () => { GF.setStatus(id, prev); GF.render.all(); gone(); };
     c.appendChild(el);
-    setTimeout(gone, 8000);
   };
 
   GF.WWF.mdAck = async (taskId, accepted) => {

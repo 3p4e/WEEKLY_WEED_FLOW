@@ -392,3 +392,32 @@ The owner asked for a ruthless review, then: "fix the P0 and P1 items then proce
   - On floor: the late task leads, and Mark done then Undo returns it.
   - On bridge: the rail is a keyboard path.
 - `design-systems.spec.js` no longer uses fixed sleeps. `settle()` waits for two frames and every finite animation instead. It also covers the Mass Weed tablet menu and the labelled rail.
+
+### Next steps built (2026-12-21)
+
+Owner: "Proceed with whats next".
+
+**"Do this next" opens the screen a task is finished on**
+- The task form has a new **"Finished in"** choice in every department: Just mark done, Registers, Sign-off or Weekly report.
+- It is stored as `attributes.step`. The existing task API accepts and validates `attributes`, so there is **no backend or database change**.
+- When the leading task has a step, the card's main button opens that screen, and Mark done becomes the second button. Only those three steps route.
+
+**The Undo of Mark done, two fixes found by the new journey test**
+- **It expired behind a dialog.** Completing a task opens the outcome-note dialog a moment later, and the 8-second Undo used to run out behind it. The countdown now pauses while any dialog is open, and the toast stays hidden until the dialog closes.
+- **The toast area blocked taps on dialogs.** The `#toasts` stack sits above dialogs (z-index 700), and its empty area covered the outcome dialog's Skip and Save on a phone. Now only a toast itself takes taps (`pointer-events`), never the stack around it. This applied to every toast in the app.
+
+**Registers on a touch screen**
+- In the floor layout under 1100px, every row, table or free-text, has an **Edit** button. It opens the row in a **bottom sheet**: one field per line, labels above, inputs at least 48px tall, 16px text (so phones don't zoom in).
+- A new row opens straight in the sheet.
+- The sheet renders the same cells and saves through the same `regSaveCell` as the table. That includes system rows' read-only fields and the automatic risk level, so nothing about what is stored changes.
+- A locked week has no editor.
+
+**Tests**
+- Unit: the sheet's fields, labels and save path; routing for `step` (unknown values do not route).
+- e2e (`layout-journeys.spec.js`):
+  - A late task with `step: registers` leads the card and opens the registers.
+  - Mark done, then Skip the outcome note, then Undo restores the status.
+  - On a phone, a register row is edited in the sheet and the value is saved.
+- `dept-home.spec.js` now counts the department's own fields apart from "Finished in".
+
+**Still open:** moving the ~50 `GF.render.all` wrappers onto `GF.on` / `GF.emit`; sessions with real floor and QC users.
