@@ -5,7 +5,7 @@ The owner asked for the app to be deployed so they could try it, and chose **"Re
 "Deploying without Actions" sequence in `CLAUDE.md`.
 
 ## What runs now
-Built from **58dc365**, the head of branch `claude/weekly-read-flow-setup-yft7if` (**PR #62, not merged**), at
+Built from **58dc365**, the head of branch `claude/weekly-read-flow-setup-yft7if` (**PR #62, since merged to `main` as `1363fff`**), at
 https://wwf.srv1231216.hstgr.cloud
 
 | Service | Image |
@@ -36,6 +36,6 @@ https://wwf.srv1231216.hstgr.cloud
 - **The data is from 2026-11-02.** The volumes were last shut down that day. The DB dumps are tiny: users 12 KB, tasks 316 KB.
 - **`backup-offsite` was not started.** It pushes backups to the owner's remote store and prunes by retention; the owner did not ask for that. Start it with `docker compose up -d --no-deps backup-offsite` in `/opt/stacks/wwf_app`.
 - **Disk is 91 % full** (17.4 GB free) on a host shared with RAGFlow, Letta and others. Reclaim from old `build-*` directories under `/opt/wwf-deploy` and unused images. Never prune volumes.
-- **PR #62 is deployed but not merged.** If it changes before merge, rebuild; the tags above are for 58dc365.
+- **PR #62 is now merged** (`1363fff`). The two commits after 58dc365 only changed docs and CI workflows, so what runs matches `main`. The tags above are for 58dc365.
 - **Rollback of the migrations:** restore the two dumps in `snapshots-restore-202612211115` over the databases (they were made with `--clean --if-exists`). The old images `v92` / `v133` / `v26` are gone, so rolling back the code means rebuilding that commit.
 - The nightly "Production liveness" CI check should go green again now.
